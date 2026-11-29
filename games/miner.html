@@ -782,7 +782,7 @@
     </div>
 
 <script src="../data/word-audio-manifest.js"></script>
-<script src="word-audio.js"></script>
+<script src="word-audio.js?v=multitouch-replay"></script>
 <script src="round-review.js"></script>
 <script>
     const canvas = document.getElementById("gameCanvas");
@@ -935,6 +935,7 @@
     const CORRECT_POINTS = 20;
     const BOMB_PENALTY = 10;
     const CART_SPEED = 430;
+    const CART_DRAG_THRESHOLD = 5;
     const CART_MIN_X = 155;
     let CART_MAX_X = canvas.width - 155;
     let MAX_HOOK_LENGTH = Math.hypot(canvas.width, canvas.height);
@@ -2721,7 +2722,7 @@
 
     function moveCartDrag(event) {
         if (!cartDrag || event.pointerId !== cartDrag.id) return;
-        if (Math.abs(event.clientX-cartDrag.startX) > 5) cartDrag.moved = true;
+        if (Math.abs(event.clientX-cartDrag.startX) > CART_DRAG_THRESHOLD) cartDrag.moved = true;
         if (!cartDrag.moved) return;
         phoneDragHintSeen = true;
         cartClickSuppressed = true;
@@ -2744,13 +2745,13 @@
         surface.addEventListener("pointermove", moveCartDrag);
         surface.addEventListener("lostpointercapture", endCartDrag);
     }
-    cartSpeechBtn.addEventListener("click", () => {
-        if (cartClickSuppressed) { cartClickSuppressed = false; return; }
+    WordAudio.bindReplay(cartSpeechBtn, (event) => {
+        if (event.type === "click" && cartClickSuppressed) { cartClickSuppressed = false; return; }
         if (gamePhase === "PLAYING" && !paused && !guideOpen && !shopOpen && currentQ === "word" && targetWordObj) {
             primeSpeech();
             speakWord(targetWordObj.word);
         }
-    });
+    }, { maxTouchMovement: CART_DRAG_THRESHOLD, allowMovingTarget: true });
 
     /* ── 模式面板：三顆鈕永遠都畫出來，不可選的灰化；全圖檔開關只在有圖題庫顯示 ── */
     const modeHintEl = document.getElementById("ss-mode-hint");

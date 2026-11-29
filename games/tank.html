@@ -309,7 +309,7 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script src="../data/word-audio-manifest.js"></script>
-<script src="word-audio.js"></script>
+<script src="word-audio.js?v=multitouch-replay"></script>
 <script src="round-review.js"></script>
 <script>
 'use strict';
@@ -2127,14 +2127,13 @@ floatingStickInput.addEventListener('change',()=>{
   try{localStorage.setItem('tankFloatingStick',floatingStick?'1':'0');}catch(e){}
 });
 setMode(mode);refreshModeUI();
-/* ====== 題目上的喇叭：真實 <button> click → iOS 才唸得出來 ====== */
-(function(){
-  const sb=document.getElementById('promptSpeakBtn');
-  const say=e=>{e.stopPropagation();e.preventDefault();if(round&&round.entry)speakWord(round.entry.en);};
-  sb.addEventListener('mousedown',e=>e.stopPropagation());
-  sb.addEventListener('touchstart',e=>e.stopPropagation(),{passive:false});
-  sb.addEventListener('click',say);
-})();
+/* ====== 題目上的喇叭 ====== */
+const promptSpeakBtn=document.getElementById('promptSpeakBtn');
+promptSpeakBtn.addEventListener('mousedown',e=>e.stopPropagation());
+WordAudio.bindReplay(promptSpeakBtn,e=>{
+  if(e.type==='click'){e.stopPropagation();e.preventDefault();}
+  if(round&&round.entry)speakWord(round.entry.en);
+});
 ['mousedown','touchstart'].forEach(ev=>elLightBtn.addEventListener(ev,e=>e.stopPropagation(),{passive:true}));
 elLightBtn.addEventListener('click',e=>{e.stopPropagation();ensureAudio();activateLight();});
 
@@ -2227,6 +2226,8 @@ function applyStick(x,y){                // 依浮動原點換算方向
 function inRect(r,x,y,pad){return !!r&&x>=r.left-pad&&x<=r.right+pad&&y>=r.top-pad&&y<=r.bottom+pad;}
 function isUIEl(el){return el&&el.closest&&el.closest('button,.uiBtn,#quiz,#guide,#guideLink,#allPicRow,#advancedSettings,#startTankBtn,#skillDock');}
 addEventListener('touchstart',e=>{
+  const gameTouches=Array.from(e.changedTouches).filter(t=>!promptSpeakBtn.contains(t.target));
+  if(!gameTouches.length)return;
   ensureAudio();
   if(state==='menu'||state==='over'){ // 選單 / 結束畫面：輕觸開始（互動元件除外）
     if(isUIEl(e.target)||guideOpen)return;
@@ -2237,7 +2238,7 @@ addEventListener('touchstart',e=>{
   if(state!=='play'||paused||guideOpen)return;
   if(!fireRect)refreshTouchRects();
   let acted=false;
-  for(const t of e.changedTouches){
+  for(const t of gameTouches){
     if(isUIEl(document.elementFromPoint(t.clientX,t.clientY)))continue; // 暫停鈕 / 答題鈕走自己事件
     if(t.clientX<innerWidth*0.5){                                       // 左半 → 固定方向盤；開啟進階設定後可從任意位置起手
       if(moveId!==null)continue;

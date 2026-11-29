@@ -407,7 +407,7 @@
 
 <script src="../data/wordbank.js"></script>
 <script src="../data/word-audio-manifest.js"></script>
-<script src="word-audio.js"></script>
+<script src="word-audio.js?v=multitouch-replay"></script>
 <script src="../data/example-audio-manifest.js"></script>
 <script src="example-audio.js"></script>
 <script src="round-review.js"></script>
@@ -2941,7 +2941,7 @@ document.querySelectorAll('.mode-btn').forEach(b=>{
   b.addEventListener('click', ()=>{ if(!b.disabled){ mode=b.dataset.mode; try{localStorage.setItem('sniperMode3',mode);}catch(e){} refreshStartUI(); } });
 });
 document.getElementById('start-sniper-btn').addEventListener('click',()=>startGame(mode));
-document.getElementById('intel-speak').addEventListener('click', ()=>{
+WordAudio.bindReplay(document.getElementById('intel-speak'), ()=>{
   if(state==='playing' && answer && (intelMode==='en2cn' || intelMode==='en2pic')) speakWord(answer.word);
 });
 const themeChipsBox = document.getElementById('theme-chips');

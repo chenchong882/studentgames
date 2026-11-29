@@ -2717,10 +2717,18 @@ function handleStart(touches) {
   }
 }
 
-canvas.addEventListener('touchstart', e => { e.preventDefault(); handleStart(e.changedTouches); }, {passive:false});
+canvas.addEventListener('touchstart', e => {
+  const touches=Array.from(e.changedTouches).filter(t=>t.target===canvas);
+  if(!touches.length)return;
+  e.preventDefault();handleStart(touches);
+}, {passive:false});
 canvas.addEventListener('touchmove',  e => { e.preventDefault(); for(const t of e.changedTouches) joystick.move(t); }, {passive:false});
-canvas.addEventListener('touchend',   e => { e.preventDefault(); Audio.unlockSpeech(); for(const t of e.changedTouches){ joystick.end(t); bombButton.release(t); } }, {passive:false});
-canvas.addEventListener('touchcancel', e => { for(const t of e.changedTouches){ joystick.end(t); bombButton.release(t); } });
+canvas.addEventListener('touchend', e => { e.preventDefault(); Audio.unlockSpeech(); }, {passive:false});
+function releaseGameTouches(e){
+  for(const t of e.changedTouches){ joystick.end(t); bombButton.release(t); }
+}
+window.addEventListener('touchend',releaseGameTouches,{passive:true});
+window.addEventListener('touchcancel',releaseGameTouches,{passive:true});
 
 // Mouse fallback (desktop testing)
 let mDown=false;
@@ -2793,7 +2801,7 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 //  canvas 的 touch 無法解鎖 iOS speechSynthesis，只有真實 <button> 的 click 才行
 //  （挖金礦就是靠真實按鈕才唸得出來）。視覺仍由 canvas 畫，這些按鈕透明疊在上面：
 //    ・選難度 → 真實 click：解鎖語音 + 開始遊戲 + 進場唸第一個單字
-//    ・🔊     → 真實 click：重播目前目標單字
+//    ・🔊     → 透明按鈕支援按住搖桿時用另一指重播
 // ══════════════════════════════════════════
 const _speechOverlay = (() => {
   const root=document.body;
@@ -2811,7 +2819,7 @@ const _speechOverlay = (() => {
   const actions=paused.querySelectorAll('button'); actions[0].onclick=()=>game.togglePause(); actions[1].onclick=()=>window.openGameExitConfirm(); root.append(paused);
   const speak=document.createElement('button'); speak.type='button'; speak.setAttribute('aria-label','播放單字發音');
   speak.style.cssText='position:fixed;z-index:9000;left:calc(50% - 105px);top:55px;width:210px;height:42px;background:transparent;border:0;display:none';
-  speak.onclick=()=>{Audio.unlockSpeech();if(game.phase==='playing'&&game.targetWord&&game.qType!=='cn2en')Audio.speak(game.targetWord);}; root.append(speak);
+  WordAudio.bindReplay(speak,()=>{Audio.unlockSpeech();if(game.phase==='playing'&&game.targetWord&&game.qType!=='cn2en')Audio.speak(game.targetWord);}); root.append(speak);
   GameSetup.register({
     id:'bomb', shell:'#bomb-start', start:'#bomb-start-button', pause:'#bomb-pause-button', pauseActions:'#bomb-pause .game-pause-actions',
     textNote:()=> '中英互選；缺少中文的單字改練聽音找英文。',

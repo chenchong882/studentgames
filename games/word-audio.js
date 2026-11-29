@@ -89,6 +89,41 @@
     }catch(e){finish(true);}
     return true;
   }
+  function bindReplay(button,replay,{maxTouchMovement=8,allowMovingTarget=false}={}){
+    button.addEventListener('click',replay);
+    const touches=new Map();
+    const moved=(touch,start)=>Math.hypot(touch.clientX-start.x,touch.clientY-start.y)>maxTouchMovement;
+    button.addEventListener('touchstart',event=>{
+      for(const touch of event.changedTouches){
+        if(button.contains(touch.target)){
+          touches.set(touch.identifier,{x:touch.clientX,y:touch.clientY,multiple:event.touches.length>1,moved:false});
+        }
+      }
+    },{passive:true});
+    button.addEventListener('touchmove',event=>{
+      for(const touch of event.changedTouches){
+        const start=touches.get(touch.identifier);
+        if(start&&moved(touch,start))start.moved=true;
+      }
+    },{passive:true});
+    button.addEventListener('touchend',event=>{
+      const multipleTouches=event.touches.length+event.changedTouches.length>1;
+      let shouldReplay=false;
+      for(const touch of event.changedTouches){
+        const start=touches.get(touch.identifier);
+        touches.delete(touch.identifier);
+        if(!start||(!start.multiple&&!multipleTouches))continue;
+        // 多指操作可能沒有 click。取消預設動作，避免同一個手勢重播兩次。
+        if(event.cancelable)event.preventDefault();
+        if(start.moved||moved(touch,start))continue;
+        if(allowMovingTarget||button.contains(document.elementFromPoint(touch.clientX,touch.clientY)))shouldReplay=true;
+      }
+      if(shouldReplay&&button.isConnected&&!button.disabled)replay(event);
+    },{passive:false});
+    button.addEventListener('touchcancel',event=>{
+      for(const touch of event.changedTouches)touches.delete(touch.identifier);
+    },{passive:true});
+  }
   // Capture reaches real buttons even where canvas/game handlers stop propagation.
   document.addEventListener('click',event=>{
     if(event.isTrusted&&event.target instanceof Element&&event.target.closest('button'))unlock();
@@ -96,5 +131,5 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop(true);});
   document.addEventListener('game-data-ready',()=>stop());
   window.addEventListener('pagehide',()=>stop(true));
-  window.WordAudio={play,playClip,stop,unlock,isPlaying:()=>current!==null};
+  window.WordAudio={play,playClip,stop,unlock,bindReplay,isPlaying:()=>current!==null};
 })();

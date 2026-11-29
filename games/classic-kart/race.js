@@ -662,11 +662,11 @@
     });
   }
 
-  replayWord.onclick = () => {
+  WordAudio.bindReplay(replayWord, () => {
     if (phase !== 'race' || !question?.picture) return;
     listening.unlock();
     playQuestion();
-  };
+  });
 
   function setQuestion(q) {
     if (q === question)

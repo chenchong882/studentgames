@@ -104,7 +104,7 @@
 <script src="game-setup.js"></script>
 <script src="game-runtime.js"></script>
 <script src="../data/word-audio-manifest.js"></script>
-<script src="word-audio.js"></script>
+<script src="word-audio.js?v=multitouch-replay"></script>
 </head>
 <body>
     <main class="shell">
@@ -407,7 +407,7 @@
                 speaker.setAttribute('aria-hidden', 'true');
                 speaker.textContent = '🔊';
                 card.append(speaker);
-                card.addEventListener('click', () => {
+                WordAudio.bindReplay(card, () => {
                     if (!foundWords.has(item.word)) {
                         clearChoosePrompt();
                         selectedHintWord = item.word;
