@@ -89,7 +89,13 @@ button{font-family:'Outfit',sans-serif;}
 #quiz-type{font-size:.9rem;font-weight:900;margin-bottom:10px;padding:7px 12px;border-radius:10px;border:2px solid #555;}
 #quiz-type.qt-vocab{color:#cdefff;background:rgba(76,201,240,.16);border-color:#4cc9f0;}
 #quiz-type.qt-grammar{color:#eddcff;background:rgba(199,125,255,.18);border-color:#c77dff;}
-#question{font-size:1.35rem;font-weight:900;margin-bottom:14px;line-height:1.55;padding:14px 16px;background:rgba(255,255,255,.06);border-left:5px solid #f9c74f;border-radius:10px;color:#fff;}
+#question{--question-padding:14px 16px;font-size:1.35rem;font-weight:900;margin-bottom:14px;line-height:1.55;background:rgba(255,255,255,.06);border-left:5px solid #f9c74f;border-radius:10px;color:#fff;}
+#question-text,#question-replay{padding:var(--question-padding);}
+#question-replay{width:100%;min-height:44px;font:inherit;text-align:inherit;color:inherit;background:none;border:0;border-radius:0 10px 10px 0;cursor:pointer;}
+#question-replay:not([hidden]){display:block;}
+#question-replay:active{background:rgba(249,199,79,.16);}
+#question-replay:focus-visible{outline:2px solid #f9c74f;outline-offset:2px;}
+@media(hover:hover){#question-replay:hover{background:rgba(249,199,79,.12);}}
 #options{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
 .opt-btn{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.15);border-bottom:4px solid rgba(255,255,255,.12);border-radius:10px;padding:9px 12px;cursor:pointer;font-size:.9rem;color:#fff;transition:all .16s;text-align:left;font-weight:800;}
 .opt-btn:hover{background:rgba(100,180,255,.2);border-color:#4cc9f0;}
@@ -235,7 +241,7 @@ body.battle-active .unit-btn .name { font-size:12px; }
 body.battle-active .unit-btn .cost { font-size:12px; }
 body.battle-active #quiz-panel { min-height:0; padding:8px; overflow-y:auto; }
 body.battle-active #quiz-type { padding:3px 6px; margin-bottom:4px; font-size:12px; }
-body.battle-active #question { font-size:16px; line-height:1.35; padding:6px 8px; margin-bottom:6px; overflow-wrap:anywhere; }
+body.battle-active #question { --question-padding:6px 8px; font-size:16px; line-height:1.35; margin-bottom:6px; overflow-wrap:anywhere; }
 body.battle-active #options { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
 body.battle-active .opt-btn { min-height:44px; padding:6px; font-size:14px; overflow-wrap:anywhere; }
 body.battle-active #feedback { min-height:16px; font-size:12px; margin-top:4px; }
@@ -367,7 +373,10 @@ body.battle-active #boss-banner > div > div { min-width:40px; }
       </div>
       <div id="quiz-panel" class="panel">
         <div id="quiz-type">準備中</div>
-        <div id="question">按開始戰鬥後出題</div>
+        <div id="question">
+          <div id="question-text">按開始戰鬥後出題</div>
+          <button id="question-replay" type="button" hidden><span aria-hidden="true">🔊</span> <span id="question-word" lang="en"></span></button>
+        </div>
         <div id="options"></div>
         <div id="feedback"></div>
       </div>
@@ -778,10 +787,12 @@ function stopBgm(){
 }
 
 let audioCtx = null;
+let speechHoldsAudio = false;
 RoundReview.setAudioContext(()=>audioCtx);
 const soundGate = {};
 
 function getAudioCtx(){
+  if(speechHoldsAudio) return null;
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if(!Ctx) return null;
   if(!audioCtx) audioCtx = new Ctx();
@@ -886,26 +897,50 @@ if('speechSynthesis' in window){ _loadVoices(); window.speechSynthesis.onvoicesc
 function _pickEnVoice(){
   return _voices.find(v=>/^en[-_]?US/i.test(v.lang)) || _voices.find(v=>/^en/i.test(v.lang)) || null;
 }
+const _iosSpeech = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let _speakGen = 0;
+let _speechTimer = 0;
+function restoreBattleAudio(){
+  clearTimeout(_speechTimer);
+  _speechTimer = 0;
+  if(!speechHoldsAudio) return;
+  speechHoldsAudio = false;
+  if(audioCtx && audioCtx.state !== 'closed') audioCtx.resume().catch(()=>{});
+}
+function stopWordAudio(){
+  ++_speakGen;
+  const synth = window.speechSynthesis;
+  if(window.WordAudio) WordAudio.stop();
+  else if(synth && (synth.speaking || synth.pending)) synth.cancel();
+  restoreBattleAudio();
+}
 function speakWord(word,fallbackOnly){
-  if(!fallbackOnly&&window.WordAudio&&WordAudio.play(word,{fallback:()=>speakWord(word,true)}))return;
-  if(!('speechSynthesis' in window) || !word) return;
+  if(!word) return;
   const gen = ++_speakGen;
+  const resume = () => { if(gen === _speakGen) restoreBattleAudio(); };
+  if(!fallbackOnly && window.WordAudio && WordAudio.play(word,{
+    fallback:()=>{ if(gen === _speakGen) speakWord(word,true); }
+  })){
+    resume();
+    return;
+  }
+  if(!('speechSynthesis' in window)) return;
   try{
     const synth = window.speechSynthesis;
     if(synth.speaking || synth.pending) synth.cancel();   // Safari：只在說話中才 cancel，避免吞音
     const u = new SpeechSynthesisUtterance(String(word));
     const v = _pickEnVoice(); if(v) u.voice = v;
     u.lang = 'en-US'; u.rate = .85;
-    const resume = () => {
-      if(gen !== _speakGen) return;
-      try{ if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); }catch(e){}
-    };
-    try{ if(audioCtx && audioCtx.suspend) audioCtx.suspend(); }catch(e){}
-    u.onend = resume; u.onerror = resume;
-    setTimeout(resume, 4000);   // 安全網：事件沒回來也要恢復音效
+    if(_iosSpeech){
+      speechHoldsAudio = true;
+      if(audioCtx && audioCtx.suspend) audioCtx.suspend().catch(()=>{});
+      u.onend = resume; u.onerror = resume;
+      clearTimeout(_speechTimer);
+      _speechTimer = setTimeout(resume, 4000);   // 事件沒回來也能恢復音效
+    }
     synth.speak(u);
-  }catch(e){}
+  }catch(e){ resume(); }
 }
 function unlockSpeech(){
   if(window.WordAudio)WordAudio.unlock();
@@ -1825,7 +1860,7 @@ function getTimedResult(){
 }
 
 function showStartScreen(){
-  if(window.WordAudio)WordAudio.stop();
+  stopWordAudio();
   paused = false;
   if(state) state.phase = 'menu';
   stopBgm();
@@ -1925,7 +1960,7 @@ function drawBattleFrame(now){
 /* ── 暫停 / 玩法說明 ── */
 function pauseGame(){
   if(paused || !state || state.phase !== 'playing') return;
-  if(window.WordAudio)WordAudio.stop();
+  stopWordAudio();
   paused = true;
   pauseStart = Date.now();
   stopBgm();
@@ -2179,9 +2214,17 @@ function bossOnWrong(){
   }
 }
 
+const questionText = document.getElementById('question-text');
+const questionReplay = document.getElementById('question-replay');
+const questionWord = document.getElementById('question-word');
+questionReplay.addEventListener('click', () => {
+  if(paused || !state || state.phase !== 'playing' || questionReplay.hidden) return;
+  speakWord(currentQuestion.audio);
+});
+
 function loadQuestion(){
   if(!state || state.phase !== 'playing') return;
-  if(window.WordAudio)WordAudio.stop();
+  stopWordAudio();
   currentQuestion = getNextQuestion();
   const reviewWord=currentQuestion.type!=='文法選擇題'&&wordPool.find(w=>w.word===currentQuestion.audio);
   RoundReview.begin(reviewWord
@@ -2199,7 +2242,13 @@ function loadQuestion(){
         : `📘 ${currentQuestion.type}｜答對 +${CONFIG.correctGold} 金，連對 ${CONFIG.comboNeed} 題 +${CONFIG.comboBonus}，連對 ${state.streakNeed} 題 +1 強化值`);
   qt.className = isGrammar ? 'qt-grammar' : 'qt-vocab';
   const qEl = document.getElementById('question');
-  qEl.textContent = currentQuestion.prompt;
+  // 題面已有英文單字才提供重播，避免中文題與填空題洩漏答案。
+  const canReplay = Boolean(currentQuestion.audio && currentQuestion.audio === currentQuestion.prompt);
+  questionText.hidden = canReplay;
+  questionText.textContent = canReplay ? '' : currentQuestion.prompt;
+  questionReplay.hidden = !canReplay;
+  if(canReplay) questionReplay.setAttribute('aria-label', currentQuestion.prompt + '，重聽發音');
+  questionWord.textContent = canReplay ? currentQuestion.prompt : '';
   qEl.style.fontSize = currentQuestion.bigPrompt ? '3rem' : '';   // 圖片題：emoji 題目放大
   qEl.style.textAlign = currentQuestion.bigPrompt ? 'center' : '';
   const optDiv = document.getElementById('options');
@@ -2338,7 +2387,7 @@ function winStars(){
 }
 
 function endGame(result, winType){
-  if(window.WordAudio)WordAudio.stop();
+  stopWordAudio();
   stopBgm();
   const isWin = result === 'win';
   const isFinal = state.stageIndex === STAGES.length-1;
