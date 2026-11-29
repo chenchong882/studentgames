@@ -117,7 +117,7 @@ button{font-family:'Outfit',sans-serif;}
 #overlay.win #confetti{display:block;}
 #overlay.win{background:radial-gradient(circle at 50% 35%,rgba(249,199,79,.28),rgba(0,0,0,.88) 62%);}
 #overlay-emoji{display:none;font-size:5rem;line-height:1;position:relative;z-index:2;filter:drop-shadow(0 6px 18px rgba(0,0,0,.5));}
-#overlay.win #overlay-emoji{display:block;animation:trophyPop .6s cubic-bezier(.2,1.4,.4,1) both,trophyFloat 2.4s ease-in-out .6s infinite;}
+#overlay.win #overlay-emoji{display:block;font-size:clamp(3.5rem,15vh,5rem);animation:trophyPop .6s cubic-bezier(.2,1.4,.4,1) both,trophyFloat 2.4s ease-in-out .6s infinite;}
 #overlay-stars{display:none;font-size:2.4rem;letter-spacing:.15em;position:relative;z-index:2;}
 #overlay.win #overlay-stars{display:block;}
 #overlay-stars .star{display:inline-block;opacity:0;transform:scale(0) rotate(-40deg);animation:starPop .45s cubic-bezier(.2,1.5,.4,1) both;}
@@ -142,7 +142,7 @@ button{font-family:'Outfit',sans-serif;}
 #overlay.rout #win-ring{animation:winRing 1.1s cubic-bezier(.1,.6,.3,1) .05s both;}
 #overlay.rout #win-ring2{border-color:#4cc9f0;animation:winRing 1.1s cubic-bezier(.1,.6,.3,1) .42s both;}
 @keyframes winRing{0%{transform:scale(0);opacity:.9;}100%{transform:scale(16);opacity:0;}}
-#overlay.rout #overlay-emoji{font-size:7rem;animation:trophyBurst .7s cubic-bezier(.2,1.5,.4,1) both,trophyFloat 2.2s ease-in-out .7s infinite;}
+#overlay.rout #overlay-emoji{font-size:clamp(4rem,19vh,6rem);animation:trophyBurst .7s cubic-bezier(.2,1.5,.4,1) both,trophyFloat 2.2s ease-in-out .7s infinite;}
 @keyframes trophyBurst{0%{transform:scale(0) rotate(-30deg);opacity:0;}55%{transform:scale(1.5) rotate(12deg);}100%{transform:scale(1) rotate(0);opacity:1;}}
 #overlay.rout #overlay-title{font-size:3.4rem;animation:routTitle .8s cubic-bezier(.2,1.6,.3,1) both;text-shadow:0 0 30px rgba(249,199,79,.9),0 0 60px rgba(255,80,80,.5);}
 @keyframes routTitle{0%{transform:scale(.2) rotate(-6deg);opacity:0;}45%{transform:scale(1.3) rotate(4deg);}70%{transform:scale(.92) rotate(-2deg);}100%{transform:scale(1) rotate(0);opacity:1;}}
@@ -151,11 +151,9 @@ button{font-family:'Outfit',sans-serif;}
 /* 結算、複習、整備共用同一面板。 */
 #overlay{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));}
 .battle-result-card{position:relative;z-index:2;width:min(680px,100%);max-height:100%;overflow-y:auto;overscroll-behavior:contain;padding:24px;border:1px solid #64748b;border-radius:20px;background:linear-gradient(150deg,#172554,#111827);}
-#overlay .battle-result-card h2{font-size:clamp(24px,5vw,36px);animation:none;}
-#overlay #overlay-emoji,#overlay #overlay-stars{display:none;}
-#overlay.rout{animation:none;}
-#overlay .win-ring,#overlay #win-flash{display:none;}
+#overlay .battle-result-card h2{font-size:clamp(24px,5vw,36px);}
 #battle-result-step{color:#7dd3fc;font-weight:800;margin-bottom:8px;}
+#overlay.win #battle-result-step{padding-inline:44px;}
 #battle-review .sg-review-card{width:100%;max-height:none;overflow:visible;padding:0;border:0;background:none;box-shadow:none;}
 #battle-review .sg-review-deck{width:min(360px,calc(100% - 28px));}
 #battle-review .sg-review-lead{line-height:1.6;}
@@ -174,7 +172,11 @@ button{font-family:'Outfit',sans-serif;}
 #battle-transition strong{display:block;color:#fde68a;font-size:1.4rem;}
 @keyframes resultEnter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:520px){.battle-result-card{padding:18px 12px;}.intermission-grid{grid-template-columns:1fr;}.intermission-grid button{min-height:58px;}}
-@media(prefers-reduced-motion:reduce){#battle-result-summary{animation:none;}#overlay #confetti{display:none;}}
+@media(prefers-reduced-motion:reduce){
+  #battle-result-summary,#overlay.rout,#overlay.win #overlay-emoji,#overlay.win #overlay-title,#overlay.win .star{animation:none;}
+  #overlay.win .star{opacity:1;transform:none;}
+  #overlay.win #confetti,#overlay.rout .win-ring,#overlay.rout #win-flash{display:none;}
+}
 .battle-ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);align-items:center;justify-content:center;flex-direction:column;z-index:120;padding:20px;text-align:center;}
 .battle-ov.show{display:flex;}
 .battle-ov .card{max-width:560px;width:90%;background:#15182b;border:1px solid rgba(249,199,79,.4);border-radius:16px;padding:24px 28px;color:#fff;}
@@ -380,9 +382,10 @@ body.battle-active #boss-banner > div > div { min-width:40px; }
   <div id="win-ring2" class="win-ring"></div>
   <div class="battle-result-card">
   <div id="battle-result-step"></div>
-  <div id="overlay-emoji">🏆</div>
+  <div id="overlay-emoji" aria-hidden="true">🏆</div>
   <h2 id="overlay-title"></h2>
-  <div id="overlay-stars"></div>
+  <div id="overlay-stars" role="img"></div>
+  <div id="battle-review-offer" hidden></div>
   <div id="battle-review"></div>
   <div id="battle-result-summary" tabindex="-1" hidden>
   <details id="battle-result-details"><summary>查看本關戰績</summary><div class="stats" id="overlay-stats"></div></details>
@@ -2357,14 +2360,15 @@ function endGame(result, winType){
   if(isRout && !isFinal){ title = `💥 ${state.stage.name}制霸！`; }
   document.getElementById('overlay-title').textContent = title;
   document.getElementById('overlay-title').style.color = color;
-  document.getElementById('overlay-emoji').textContent = isFinal&&isWin ? '👑' : isRout ? '🏆' : isWin ? '🗺️' : '🛡️';
+  document.getElementById('overlay-emoji').textContent = isFinal ? '👑' : '🏆';
 
   // 星等：打爆基地直接 5 星，否則依存活血量＋正確率
   const starsEl = document.getElementById('overlay-stars');
+  const stars = isWin ? (isRout ? 5 : winStars()) : 0;
   if(isWin){
-    const n = isRout ? 5 : winStars();
+    starsEl.setAttribute('aria-label', `獲得 ${stars} 顆星，滿分 5 顆星`);
     starsEl.innerHTML = [0,1,2,3,4].map(i =>
-      `<span class="star ${i < n ? 'on':'off'}">★</span>`).join('');
+      `<span class="star ${i < stars ? 'on':'off'}">★</span>`).join('');
   } else {
     starsEl.innerHTML = '';
   }
@@ -2401,35 +2405,77 @@ function endGame(result, winType){
   updateHUD();
 
   const finishedState=state;
+  const offerMount=document.getElementById('battle-review-offer');
   const review=document.getElementById('battle-review');
-  review.hidden=false;
-  document.getElementById('battle-result-summary').hidden=true;
+  const resultSummary=document.getElementById('battle-result-summary');
+  const resultDetails=document.getElementById('battle-result-details');
+  const resultStep=document.getElementById('battle-result-step');
+  const resultCard=overlay.querySelector('.battle-result-card');
+  const stageLabel=`第 ${state.stageIndex+1} / ${STAGES.length} 關`;
+  const reviewStep=stageLabel+' · 學習回顧';
+  offerMount.hidden=!isWin;
+  review.hidden=isWin;
+  resultSummary.hidden=true;
   document.getElementById('battle-transition').hidden=true;
-  document.getElementById('battle-result-details').open=false;
-  document.getElementById('battle-result-step').textContent=`第 ${state.stageIndex+1} / ${STAGES.length} 關 · 學習回顧`;
+  resultDetails.open=false;
+  resultStep.textContent=isWin?stageLabel:reviewStep;
   document.getElementById('overlay-next').textContent=isWin&&!isFinal?`前往第 ${state.stageIndex+2} 關｜${STAGES[state.stageIndex+1].name}`:'前往下一關';
   overlay.classList.add('show');
-  RoundReview.show('📚 攻防戰本關學習回顧',{
-    ...(isWin?{stars:isRout?5:winStars()}:{}),
+
+  function leaveVictory(){
+    offerMount.hidden=true;
+    overlay.classList.remove('win','rout');
+    Confetti.stop();
+    resultCard.scrollTop=0;
+  }
+  function showResultSummary(){
+    if(state!==finishedState) return;
+    review.hidden=true;
+    resultSummary.hidden=false;
+    resultStep.textContent=isWin&&!isFinal?'戰後整備 · 升級後即可出發':'本次戰績';
+    document.getElementById('overlay-note').textContent=isWin&&!isFinal?`兵種等級與剩餘強化值會保留。下一關：${STAGES[state.stageIndex+1].name}。`:note;
+    resultDetails.open=!(isWin&&!isFinal);
+    resultSummary.focus();
+    resultCard.scrollTop=0;
+  }
+  const reviewTitle='📚 攻防戰本關學習回顧';
+  const reviewOptions={
+    ...(isWin?{stars}:{}),
     mount:review,
     lead:isWin&&!isFinal?'收下本關星星，複習後就能整備出發。':'收下本關星星，看看這次學會了哪些題目。',
     completeLabel:isWin&&!isFinal?'收下星星，前往整備':'收下星星，查看戰績',
-    onComplete(){
-      if(state!==finishedState) return;
-      review.hidden=true;
-      document.getElementById('battle-result-summary').hidden=false;
-      document.getElementById('battle-result-step').textContent=isWin&&!isFinal?'戰後整備 · 升級後即可出發':'本次戰績';
-      document.getElementById('overlay-note').textContent=isWin&&!isFinal?`兵種等級與剩餘強化值會保留。下一關：${STAGES[state.stageIndex+1].name}。`:note;
-      document.getElementById('battle-result-details').open=!(isWin&&!isFinal);
-      document.getElementById('battle-result-summary').focus();
-      document.querySelector('.battle-result-card').scrollTop=0;
-    },
-  });
+    onComplete:showResultSummary,
+  };
+  if(isWin){
+    RoundReview.offer(reviewTitle,{
+      ...reviewOptions,offerMount,
+      onStart(){
+        leaveVictory();
+        review.hidden=false;
+        resultStep.textContent=reviewStep;
+      },
+      onSkip(){
+        leaveVictory();
+        showResultSummary();
+      },
+    });
+  }else{
+    RoundReview.show(reviewTitle,reviewOptions);
+  }
   // 音效：制霸先轟一聲再放號角；一般勝利只放號角
-  if(isRout){ playSound('boom'); setTimeout(() => playSound('victory'), 180); }
+  if(isRout){
+    playSound('boom');
+    setTimeout(() => {
+      if(state===finishedState&&overlay.classList.contains('show')&&state.phase!=='transition') playSound('victory');
+    }, 180);
+  }
   else if(isWin){ playSound('victory'); }
   else { playSound(result === 'lose' ? 'lose' : 'draw'); }
-  if(isWin) requestAnimationFrame(() => Confetti.start(isRout));   // 等 overlay 顯示後再量尺寸啟動彩帶
+  if(isWin&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    requestAnimationFrame(() => {
+      if(state===finishedState&&overlay.classList.contains('win')) Confetti.start(isRout);
+    });
+  }
 }
 
 // 本機 file:// 時，從網址 hash 讀單字（與其他遊戲同標準）

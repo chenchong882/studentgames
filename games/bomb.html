@@ -21,6 +21,13 @@
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
+  <section id="bomb-victory" aria-label="全關通過" hidden>
+    <div class="bomb-victory-actions" hidden>
+      <button id="bomb-victory-continue" type="button">繼續</button>
+      <button id="bomb-victory-retry" type="button">再玩一次</button>
+      <button id="bomb-victory-menu" type="button">主選單</button>
+    </div>
+  </section>
   <div id="bomb-data-status" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;"></div>
 
   <details id="bomb-game-info" class="game-info game-info-canvas" hidden>

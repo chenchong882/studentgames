@@ -691,21 +691,26 @@
 
   function hideTuning() { el('tuning').hidden = true; el('tune').setAttribute('aria-expanded', 'false'); }
   const action = (label, handler, main = false) => { const b = document.createElement('button'); b.className = main ? 'primary' : 'secondary'; b.textContent = label; b.onclick = handler; el('dialog-actions').appendChild(b); return b; };
+  const modal = el('modal'), modalClose = el('dialog-close');
   let focusBack;
 
-  function openModal(kind, title) {
-    if (el('modal').hidden)
+  function openModal(kind, title, onDismiss) {
+    if (modal.hidden)
       focusBack = document.activeElement;
     modalKind = kind;
+    modal.dataset.kind = kind;
+    modalClose.hidden = !onDismiss;
+    modalClose.onclick = onDismiss || null;
     hideTuning();
     el('dialog-title').textContent = title;
     el('dialog-course').textContent = phase === 'grid' ? 'CIRCUIT TOUR' : track.name + ' / ' + track.english;
     el('dialog-content').replaceChildren();
     el('dialog-actions').replaceChildren();
-    el('modal').hidden = false;
+    modal.hidden = false;
+    modal.firstElementChild.scrollTop = 0;
   }
 
-  function closeModal() { el('modal').hidden = true; modalKind = ''; if (focusBack?.isConnected && !focusBack.closest('[hidden]'))
+  function closeModal() { modal.hidden = true; modalKind = ''; if (focusBack?.isConnected && !focusBack.closest('[hidden]'))
     focusBack.focus({ preventScroll: true }); }
 
   function resume() {
@@ -772,17 +777,11 @@
     action(interrupted ? '回到比賽' : '回到起跑線', interrupted ? resume : closeModal, true).focus();
   }
 
-  function finish() {
-    phaseTo('finished');
-    clearInputs();
-    setQuestion(null);
-    el('feedback').hidden = true;
-    el('countdown').hidden = true;
-    const place = standings().findIndex(driver => driver.id === 'player') + 1;
-    openModal('result', '第 ' + place + ' 名衝線！');
-    const c = el('dialog-content'), time = document.createElement('div');
+  function showRaceStats() {
+    const c = el('dialog-content'), time = document.createElement('div'), timeLabel = document.createElement('span');
     time.className = 'result-time';
-    time.textContent = timeText(elapsed);
+    timeLabel.textContent = '完賽時間';
+    time.append(timeLabel, timeText(elapsed));
     c.append(time);
     const stats = document.createElement('div');
     stats.className = 'result-stats';
@@ -794,17 +793,61 @@
       stats.append(col);
     }
     c.append(stats);
-    const misses = records.filter(r => !r.hit), h = document.createElement('h3');
-    h.textContent = misses.length ? '錯題複習' : '全部答對！';
-    c.append(h);
-    if (misses.length) {
-      const ul = document.createElement('ul');
-      misses.forEach(r => { const li = document.createElement('li'); li.textContent = r.chinese + ' ＝ ' + r.word + '（你選了 ' + r.picked + '）'; ul.append(li); });
-      c.append(ul);
+    if (correct === records.length) {
+      const perfect = document.createElement('p');
+      perfect.className = 'result-perfect';
+      perfect.textContent = '單字全對！';
+      c.append(perfect);
     }
+  }
+
+  function showRaceResult(place) {
+    openModal('result', '第 ' + place + ' 名衝線！');
+    showRaceStats();
     action(courseChoice.value === 'random' ? '下一場隨機賽' : '重新開始', () => begin(), true).focus();
     action('更換賽道與難度', returnToGrid);
     action('返回遊戲大廳', returnToHub);
+  }
+
+  function showRaceReview(misses, backToResult) {
+    openModal('review', '複習單字', backToResult);
+    const list = document.createElement('ol');
+    list.className = 'result-review';
+    list.tabIndex = 0;
+    list.setAttribute('role', 'list');
+    list.setAttribute('aria-label', '本場答錯的單字');
+    for (const miss of misses) {
+      const item = document.createElement('li'), word = document.createElement('strong');
+      word.lang = 'en';
+      word.textContent = miss.word;
+      const picked = document.createElement('span'), wrongWord = document.createElement('span');
+      wrongWord.lang = 'en';
+      wrongWord.textContent = miss.picked;
+      picked.className = 'result-review-choice';
+      picked.append('你選了 ', wrongWord);
+      item.append(word, ' ＝ ' + miss.chinese, picked);
+      list.append(item);
+    }
+    el('dialog-content').append(list);
+    action('完成複習', backToResult, true);
+    list.focus({ preventScroll: true });
+  }
+
+  function finish() {
+    phaseTo('finished');
+    clearInputs();
+    setQuestion(null);
+    el('feedback').hidden = true;
+    el('countdown').hidden = true;
+    const place = standings().findIndex(driver => driver.id === 'player') + 1;
+    const misses = records.filter(r => !r.hit), backToResult = () => showRaceResult(place);
+    const title = ['冠軍！第 1 名', '亞軍！第 2 名', '季軍！第 3 名'][place - 1] || '第 ' + place + ' 名衝線！';
+    openModal('celebration', title, backToResult);
+    showRaceStats();
+    if (misses.length)
+      action('複習單字', () => showRaceReview(misses, backToResult), true).focus();
+    else
+      action('查看完賽成績', backToResult, true).focus();
     beep(660, .18);
     beep(880, .22, .16);
     hud();
@@ -848,15 +891,20 @@
     groups.get(spec.group).append(l);
   }
   el('defaults').onclick = () => ranges.forEach(f => f());
-  el('modal').addEventListener('keydown', e => {
+  document.addEventListener('focusin', e => {
+    if (phase === 'finished' && !phoneInPortrait() && !modal.hidden && !modal.contains(e.target))
+      el('dialog-actions').querySelector('.primary')?.focus();
+  });
+  modal.addEventListener('keydown', e => {
     if (e.key !== 'Tab')
       return;
-    const buttons = [...el('modal').querySelectorAll('button')], first = buttons[0], lastButton = buttons[buttons.length - 1];
+    const controls = [...modal.querySelectorAll('button:not([disabled]):not([hidden]),[tabindex="0"]')];
+    const first = controls[0], lastControl = controls[controls.length - 1];
     if (e.shiftKey && document.activeElement === first) {
       e.preventDefault();
-      lastButton.focus();
+      lastControl.focus();
     }
-    if (!e.shiftKey && document.activeElement === lastButton) {
+    if (!e.shiftKey && document.activeElement === lastControl) {
       e.preventDefault();
       first.focus();
     }
@@ -869,6 +917,8 @@
         return;
       if (!el('tuning').hidden)
         hideTuning();
+      else if (modalKind && !modalClose.hidden)
+        modalClose.click();
       else if (modalKind === 'help')
         phase === 'paused' ? resume() : closeModal();
       else

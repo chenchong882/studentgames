@@ -1,4 +1,15 @@
 /* 所有遊戲共用的結算與錯字小遊戲；不依賴外部字型、圖示或音訊。 */
+.sg-review-offer{display:flex;justify-content:center;width:100%;margin:14px auto 0;pointer-events:auto}
+.sg-review-offer .sg-review-offer-start{display:block;width:min(100%,320px);min-height:50px;margin:0;padding:10px 20px;border:1px solid #ffe49b;border-radius:14px;background:linear-gradient(#ffe59b,#ffcb55);color:#39290d;font:850 18px/1.4 system-ui,-apple-system,sans-serif;letter-spacing:normal;box-shadow:0 3px 0 #a36c21,0 7px 24px #feaa3c40;cursor:pointer;touch-action:manipulation}
+.sg-review-offer .sg-review-offer-start:active{background:#ffbc3d;box-shadow:0 1px 0 #a36c21}
+.sg-review-offer .sg-review-offer-close{position:absolute;z-index:3;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));display:grid;place-items:center;width:48px;height:48px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#e2e8f0;font:500 18px/1 system-ui,sans-serif;letter-spacing:normal;box-shadow:none;cursor:pointer;touch-action:manipulation}
+.sg-review-offer .sg-review-offer-close span{display:grid;place-items:center;width:24px;height:24px;border:1px solid #94a3b8;border-radius:50%;background:#15223a}
+.sg-review-offer .sg-review-offer-close:active span{background:#354762}
+.sg-review-offer button:focus-visible{outline:3px solid #7dd3fc;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+  .sg-win-title{animation:sg-win-title-in .36s ease-out both}
+  @keyframes sg-win-title-in{from{opacity:0;transform:translateY(7px) scale(.92)}to{opacity:1;transform:none}}
+}
 .sg-review-backdrop{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:rgba(3,8,20,.9);overscroll-behavior:contain;touch-action:pan-y}
 .sg-review-card{width:min(660px,100%);max-height:94vh;max-height:94dvh;overflow-y:auto;overscroll-behavior:contain;border:1px solid #506078;border-radius:22px;background:linear-gradient(155deg,#172554,#111827 65%);box-shadow:0 22px 70px #0009;padding:24px;touch-action:pan-y}
 .sg-review-embedded .sg-review-card{width:100%;max-height:none;overflow:visible;padding:0;border:0;background:none;box-shadow:none}

@@ -30,3 +30,22 @@ html, body {
   cursor: crosshair;
   touch-action: none;
 }
+
+#bomb-victory{position:fixed;inset:0;z-index:9000;pointer-events:none}
+#bomb-victory [hidden]{display:none}
+#bomb-victory .sg-review-offer{position:static;margin:0}
+#bomb-victory .sg-review-offer-start,#bomb-victory .bomb-victory-actions{
+  position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(86%,540px)
+}
+#bomb-victory .sg-review-offer-start{bottom:max(12vh,env(safe-area-inset-bottom));width:min(80%,360px)}
+.bomb-victory-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;pointer-events:auto}
+.bomb-victory-actions button{min-height:48px;padding:6px 10px;border:2px solid #ffffff6b;border-radius:14px;background:#175c39;color:#fff;font:750 17px/1.3 system-ui,sans-serif;cursor:pointer}
+.bomb-victory-actions button:active{filter:brightness(1.22)}
+.bomb-victory-actions button:focus-visible{outline:3px solid #7dd3fc;outline-offset:3px}
+#bomb-victory-continue{grid-column:1/-1;justify-self:center;width:min(100%,320px);background:#ffc85a;color:#39290d}
+#bomb-victory-menu{background:#274eaf}
+@media(max-height:479px){
+  #bomb-victory .sg-review-offer-start{bottom:max(10px,env(safe-area-inset-bottom))}
+  .bomb-victory-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  #bomb-victory-continue{grid-column:auto}
+}

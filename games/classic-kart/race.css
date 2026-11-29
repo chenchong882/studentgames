@@ -1024,6 +1024,16 @@ body[data-phase="race"] #countdown[data-launch="boost"]:not([hidden]) + #launch-
   padding: 12px;
 }
 
+body[data-phase="finished"] #stage { z-index: 4; }
+
+body[data-phase="finished"] #modal {
+  position: fixed;
+  padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
+    max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+}
+
+body[data-phase="finished"] #modal button:focus-visible { outline-color: #983522; }
+
 .sheet {
   background: #fff8e7;
   color: var(--ink);
@@ -1033,17 +1043,39 @@ body[data-phase="race"] #countdown[data-launch="boost"]:not([hidden]) + #launch-
 }
 
 .dialog {
+  position: relative;
   padding: clamp(17px,3vw,35px);
   width: min(465px,100%);
   max-height: 94%;
   overflow: auto;
 }
 
+#dialog-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #475463;
+  font: 22px/1 Arial,sans-serif;
+  z-index: 1;
+}
+
+#dialog-close:hover { background: #102a4012; }
+
 .dialog .course-type {
   color: #8f4934;
   font: 800 italic 11px Arial;
   letter-spacing: .1em;
 }
+
+#modal[data-kind="celebration"] .course-type,
+#modal[data-kind="review"] .course-type { padding-right: 44px; }
 
 .dialog h2,.sheet header h2 {
   margin: 9px 0 15px;
@@ -1077,15 +1109,16 @@ body[data-phase="race"] #countdown[data-launch="boost"]:not([hidden]) + #launch-
   font-size: 12px;
 }
 
-.dialog ul {
-  padding-left: 22px;
-  max-height: 22vh;
-  overflow: auto;
-}
-
 .result-time {
   font: bold italic 36px Arial;
   color: #af392c;
+  overflow-wrap: anywhere;
+}
+
+.result-time span {
+  color: var(--ink);
+  font: 800 13px/1.3 Barlow,Arial,sans-serif;
+  margin-right: 9px;
 }
 
 .result-stats {
@@ -1105,9 +1138,63 @@ body[data-phase="race"] #countdown[data-launch="boost"]:not([hidden]) + #launch-
   font: 900 24px Arial;
 }
 
-.dialog h3 {
-  font-size: 16px;
-  margin-bottom: 5px;
+.dialog .result-perfect {
+  color: #216251;
+  font-weight: 900;
+  margin: 7px 0 0;
+}
+
+#modal[data-kind="celebration"] .dialog {
+  background: linear-gradient(155deg,#ffeab0,#fff8e7 57%);
+  border-top: 6px solid #ac4b2d;
+}
+
+#modal[data-kind="celebration"] h2 {
+  color: #983522;
+  font-size: clamp(26px,4vw,38px);
+  margin-bottom: 9px;
+}
+
+#modal[data-kind="celebration"] #dialog-actions .primary,
+#modal[data-kind="review"] #dialog-actions .primary {
+  width: 100%;
+  background: var(--yellow);
+  color: var(--ink);
+  box-shadow: 0 4px 0 #ad672c;
+  font-size: 18px;
+}
+
+#modal[data-kind="celebration"] #dialog-actions .primary:hover,
+#modal[data-kind="review"] #dialog-actions .primary:hover { background: #ffe08d; }
+
+.result-review {
+  display: grid;
+  gap: 8px;
+  max-height: min(40vh,310px);
+  margin: 0;
+  padding: 0 4px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.result-review li {
+  min-width: 0;
+  padding: 9px 13px;
+  border: 1px solid #c5cdca;
+  border-radius: 7px;
+  background: #fffdf6;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.result-review:focus-visible { outline: 2px solid #983522; }
+
+.result-review-choice {
+  display: block;
+  margin-top: 4px;
+  color: #7a483b;
+  font-size: 13px;
 }
 
 #dialog-actions {
@@ -1115,6 +1202,19 @@ body[data-phase="race"] #countdown[data-launch="boost"]:not([hidden]) + #launch-
   gap: 10px;
   flex-wrap: wrap;
   margin-top: 19px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #modal[data-kind="celebration"] h2 { animation: finish-pop .44s cubic-bezier(.18,.75,.25,1.2) both; }
+  #modal[data-kind="celebration"] .checker { animation: finish-flag .44s ease-out both; }
+  @keyframes finish-pop {
+    from { opacity: 0; transform: translateY(12px) scale(.87); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes finish-flag {
+    from { opacity: 0; transform: translateX(-12px) skewX(-25deg); }
+    to { opacity: 1; transform: skewX(-10deg); }
+  }
 }
 
 #tuning {
@@ -1467,6 +1567,14 @@ body[data-phase="race"] #countdown[data-launch="boost"]:not([hidden]) + #launch-
   .dialog {
     max-height: 100%;
   }
+  #modal[data-kind="celebration"] .dialog,
+  #modal[data-kind="review"] .dialog { padding: 12px 18px; }
+  #modal[data-kind="celebration"] h2 { margin: 5px 0; }
+  #modal[data-kind="celebration"] .result-time { font-size: 25px; }
+  #modal[data-kind="celebration"] .result-stats { padding: 6px 0; }
+  #modal[data-kind="celebration"] .result-stats b { font-size: 20px; }
+  #modal[data-kind="celebration"] #dialog-actions,
+  #modal[data-kind="review"] #dialog-actions { margin-top: 12px; }
   .grid-scrim {
     background: linear-gradient(90deg,#102d41db,transparent 68%);
   }

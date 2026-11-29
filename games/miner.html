@@ -576,6 +576,10 @@
     #miner-progress { width:min(560px,100%); height:20px; flex-shrink:0; }
     #miner-progress-label { font-size:12px; }
     #miner-startscreen { position:fixed; border-radius:0; }
+    #miner-startscreen.miner-review-prompt .sg-setup,
+    #miner-startscreen.miner-review-prompt #miner-start-btn,
+    #miner-startscreen.miner-review-prompt #miner-guide-open,
+    #miner-startscreen.miner-review-prompt .game-menu-return { display:none !important; }
     /* 平板橫放仍保留上下排列，礦坑左右不再放資訊面板。 */
     @media (max-height:500px) {
         .shell { grid-template-rows:44px minmax(0,1fr) 80px; gap:4px; }
@@ -1441,6 +1445,7 @@
             ssStatsEl.hidden = true;
             startBtn.textContent = "▶ 開始遊戲";
         }
+        ssTitleEl.classList.toggle("sg-win-title", gamePhase === "ENDED" && gameWon);
     }
 
     function applyLevelCfg() {
@@ -1519,7 +1524,14 @@
         if (window.speechSynthesis?.speaking || window.speechSynthesis?.pending) window.speechSynthesis.cancel();
         updateHud();
         updateControls();
-        RoundReview.show("📚 挖金礦本局學習回顧");
+        startScreenEl.classList.add("miner-review-prompt");
+        function showReplay() {
+            startScreenEl.classList.remove("miner-review-prompt");
+            startBtn.focus();
+        }
+        RoundReview.offer("📚 挖金礦本局學習回顧", {
+            offerMount:startBtn.parentElement, onSkip:showReplay, onComplete:showReplay
+        });
     }
 
     function finishGame() {
@@ -2875,6 +2887,8 @@
     window.addEventListener("blur", resetMovement);
 
     window.addEventListener("keydown", (event) => {
+        if (startScreenEl.classList.contains("miner-review-prompt")) return;
+        if (gamePhase === "ENDED" && gameWon && event.code === "Space" && event.target.closest?.("button, summary")) return;
         if (shopOpen) return;
         if (guideOpen) {
             if (event.code === "Space" || event.code === "Enter" || event.code === "Escape") closeGuide();

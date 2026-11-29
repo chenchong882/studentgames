@@ -2764,7 +2764,7 @@ function startGame(m){
   startRound();
   updateTutorial();
 }
-function finishOverlay(title){
+function finishOverlay(title, won=false){
   clearAnswerReview();
   stopBgm();
   roofRaid=null;roofResume=null;roofDelay=-1;tutorial=null;
@@ -2772,21 +2772,33 @@ function finishOverlay(title){
   updateTutorial();
   document.getElementById('supply-overlay').classList.add('hide');
   state = 'over';
-  document.querySelector('#end-overlay h1').textContent = title;
-  document.getElementById('end-overlay').classList.remove('hide');
+  const result=document.getElementById('end-overlay'),heading=result.querySelector('h1');
+  heading.textContent=title;
+  heading.classList.toggle('sg-win-title',won);
+  result.classList.remove('hide');
   document.getElementById('fire-btn').disabled = true;
   document.getElementById('pause-btn').style.display = 'none';
+  return result;
 }
-function showLearningReview(){
-  RoundReview.show('📚 狙擊任務本局學習回顧',{separateUnanswered:true,lead:'判讀錯誤與未完成分開整理；射偏、超時不代表不會這個單字。'});
+function showLearningReview(offerMount){
+  const title='📚 狙擊任務本局學習回顧';
+  const options={separateUnanswered:true,lead:'判讀錯誤與未完成分開整理；射偏、超時不代表不會這個單字。'};
+  if(!offerMount){RoundReview.show(title,options);return;}
+  const restart=document.getElementById('restart-btn');
+  restart.hidden=true;
+  function showReplay(){
+    restart.hidden=false;
+    restart.focus();
+  }
+  RoundReview.offer(title,{...options,offerMount,onSkip:showReplay,onComplete:showReplay});
 }
 function endGame(){
-  finishOverlay(practiceOnly?'續練完成':'任務完成');
+  const result=finishOverlay(practiceOnly?'續練完成':'任務完成',true);
   document.getElementById('practice-continue').hidden=true;
   document.getElementById('end-summary').textContent='作戰分數 '+score+(practiceOnly?'（續練期間不計分）':'');
   const src=WB&&WB.source==='lesson'?'本次段考單字':'系統內建單字';
-  document.getElementById('end-detail').textContent=(mode==='hard'?'困難':'簡單')+'模式 · 完成 '+MAX_ROUNDS+' 題 · '+src+'。英文作答結果請看學習回顧。';
-  showLearningReview();
+  document.getElementById('end-detail').textContent=(mode==='hard'?'困難':'簡單')+'模式 · 完成 '+MAX_ROUNDS+' 題 · '+src;
+  showLearningReview(result);
 }
 function failGame(reason){
   if(!roundSettled)settleQuestion('unanswered');

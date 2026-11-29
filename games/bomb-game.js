@@ -5,6 +5,7 @@
 // ══════════════════════════════════════════
 const canvas = document.getElementById('gameCanvas');
 const ctx    = canvas.getContext('2d');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let W = 0, H = 0;
 let SAFE_L = 0, SAFE_R = 0, SAFE_T = 0;  // 瀏海/動態島安全區內距（px），橫放時左右會有缺口
 // 網址題庫載入會提早呼叫 resizeCanvas，重繪旗標必須先初始化。
@@ -1917,7 +1918,7 @@ function drawVictoryScreen(c, game) {
   c.fillStyle = 'rgba(0,0,20,0.88)'; c.fillRect(0,0,W,H);
 
   // Confetti
-  game.victoryConfetti.forEach(p => {
+  if (!reducedMotion.matches) game.victoryConfetti.forEach(p => {
     c.save();
     c.translate(p.x, p.y); c.rotate(p.rot);
     c.fillStyle = p.col;
@@ -1929,7 +1930,7 @@ function drawVictoryScreen(c, game) {
   c.textAlign = 'center'; c.textBaseline = 'middle';
 
   // Trophy — pulse animation
-  const sc = 1 + Math.sin(game._victoryPhase * 0.055) * 0.08;
+  const sc = reducedMotion.matches ? 1 : 1 + Math.sin(game._victoryPhase * 0.055) * 0.08;
   c.save();
   c.translate(W/2, H * 0.13);
   c.scale(sc, sc);
@@ -1957,7 +1958,7 @@ function drawVictoryScreen(c, game) {
     const cx  = W/2 + (i - 2) * starGap;
     const cy  = starY - (mid ? starR * 0.34 : 0);
     // 已拿到的星星輕輕跳動一下，增加慶祝感
-    const pop = filled ? 1 + Math.max(0, Math.sin(game._victoryPhase * 0.06 - i * 0.5)) * 0.08 : 1;
+    const pop = filled && !reducedMotion.matches ? 1 + Math.max(0, Math.sin(game._victoryPhase * 0.06 - i * 0.5)) * 0.08 : 1;
     drawStarShape(c, cx, cy, (mid ? starR * 1.16 : starR) * pop, filled);
   }
   c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -1978,37 +1979,6 @@ function drawVictoryScreen(c, game) {
   c.fillStyle = 'rgba(255,255,255,0.72)';
   c.fillText(`完成時間  ${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`, W/2, H * 0.68);
 
-  // Buttons — 繼續（上排）＋ 再玩一次 / 主選單（下排）
-  const r = victoryBtnRects();
-  const bfs = `bold ${clamp(H * 0.030, 18, 24)}px Arial`;
-  const drawBtn = (rect, fill, label) => {
-    c.fillStyle = fill;
-    roundRect(c, rect.x, rect.y, rect.w, rect.h, 16); c.fill();
-    c.strokeStyle = 'rgba(255,255,255,0.42)'; c.lineWidth = 2; c.stroke();
-    c.fillStyle = 'white'; c.font = bfs; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(label, rect.x + rect.w/2, rect.y + rect.h/2);
-  };
-  drawBtn(r.cont,  'rgba(225,140,30,0.95)', '▶️ 繼續');
-  drawBtn(r.retry, 'rgba(40,140,80,0.92)',  '再玩一次 🔄');
-  drawBtn(r.menu,  'rgba(50,100,210,0.92)', '🏠 主選單');
-}
-
-// 勝利畫面三顆按鈕的座標（draw 與點擊判定共用，避免兩邊不同步）
-function victoryBtnRects() {
-  const bh = H < 480 ? 44 : 54, gap = H < 480 ? 8 : 16;
-  if (H < 480) {
-    const w = Math.min(220, (W - 48) / 3), x = (W - w * 3 - gap * 2) / 2, y = H - bh - 10;
-    return {cont:{x,y,w,h:bh},retry:{x:x+w+gap,y,w,h:bh},menu:{x:x+(w+gap)*2,y,w,h:bh}};
-  }
-  const topW = clamp(W * 0.42, 220, 360);
-  const botW = clamp(W * 0.34, 180, 270);
-  const by1 = Math.min(H * 0.74, H - bh * 2 - gap - 12);
-  const by2 = by1 + bh + gap;
-  return {
-    cont:  { x: W/2 - topW/2,        y: by1, w: topW, h: bh },
-    retry: { x: W/2 - botW - gap/2,  y: by2, w: botW, h: bh },
-    menu:  { x: W/2 + gap/2,         y: by2, w: botW, h: bh },
-  };
 }
 
 // ══════════════════════════════════════════
@@ -2148,7 +2118,9 @@ class Game {
     if (!lv) {
       // 無限模式：打完題庫全部關卡就重洗接著玩，不再跳結算
       if (this.endless) { this._reshuffleRound(); return this._loadLevel(); }
-      this.phase = 'victory'; clearInterval(this._timerInterval); Audio.stopBgm(); this._initVictoryConfetti(); RoundReview.show('📚 炸彈英文本局學習回顧',{stars:computeStars(this)}); return;
+      this.phase = 'victory'; clearInterval(this._timerInterval); Audio.stopBgm(); this._initVictoryConfetti();
+      showVictoryReview(this);
+      return;
     }
     this.nextTargetPending = false;
     this.wordsLeft = [...lv.words];
@@ -2286,7 +2258,7 @@ class Game {
   update() {
     if (portraitView.matches && (this.phase === 'playing' || this.phase === 'levelClear')) this.togglePause();
     if (this.phase === 'paused') return;
-    if (this.phase === 'victory') { this._updateVictoryConfetti(); return; }
+    if (this.phase === 'victory') { if (!reducedMotion.matches) this._updateVictoryConfetti(); return; }
     if (this.phase === 'levelClear') {
       this.levelClearT--;
       this.houses.forEach(h=>h.update());
@@ -2662,6 +2634,35 @@ class Game {
 let joystick   = new VirtualJoystick();
 let bombButton = new BombButton();
 let game       = new Game();
+const victoryScreen = document.getElementById('bomb-victory');
+const victoryActions = victoryScreen.querySelector('.bomb-victory-actions');
+const victoryContinue = document.getElementById('bomb-victory-continue');
+let disposeVictoryOffer = null;
+
+function showVictoryReview(finishedGame) {
+  victoryScreen.hidden = false;
+  victoryActions.hidden = true;
+  const showActions = () => {
+    if (game !== finishedGame || game.phase !== 'victory') return;
+    victoryActions.hidden = false;
+    victoryContinue.focus({preventScroll:true});
+  };
+  disposeVictoryOffer = RoundReview.offer('📚 炸彈英文本局學習回顧', {
+    stars:computeStars(finishedGame),offerMount:victoryScreen,onSkip:showActions,onComplete:showActions,
+  });
+}
+
+victoryScreen.addEventListener('keydown',e=>e.stopPropagation());
+victoryContinue.onclick=()=>{ if (game.phase === 'victory') game.continueEndless(); };
+document.getElementById('bomb-victory-retry').onclick=()=>{
+  if (game.phase !== 'victory') return;
+  const m = game.mode;
+  game = new Game(); resizeCanvas();
+  game.start(m);
+};
+document.getElementById('bomb-victory-menu').onclick=()=>{
+  if (game.phase === 'victory') { game = new Game(); resizeCanvas(); }
+};
 
 function hitMenu(x, y) {
   const bw=menuBtnW(), bh=menuBtnH(), xs=menuBtnXs();
@@ -2679,22 +2680,6 @@ function hitMenu(x, y) {
 function hitEndScreen(x, y) {
   const bw=250, bh=58, bx=W/2-bw/2, by=H*0.79;
   if (x>bx && x<bx+bw && y>by && y<by+bh) { game=new Game(); resizeCanvas(); }
-}
-
-function hitVictoryScreen(x, y) {
-  const r = victoryBtnRects();
-  const inside = (b) => x > b.x && x < b.x+b.w && y > b.y && y < b.y+b.h;
-  // 繼續：無限續玩，分數/愛心都保留，之後打完不再跳結算
-  if (inside(r.cont)) { game.continueEndless(); return; }
-  // 再玩一次：相同模式從第 1 關重來
-  if (inside(r.retry)) {
-    const m = game.mode;
-    game = new Game(); resizeCanvas();
-    game.start(m);
-    return;
-  }
-  // 主選單：回主選單
-  if (inside(r.menu)) { game = new Game(); resizeCanvas(); }
 }
 
 function hitPauseScreen(x, y) {
@@ -2727,7 +2712,6 @@ function handleStart(touches) {
     if (bombButton.tryPress(t) && game.phase==='playing') game.dropBomb();
     if (game.phase==='menu')                              hitMenu(x,y);
     if (game.phase==='gameOver')   hitEndScreen(x,y);
-    if (game.phase==='victory')    hitVictoryScreen(x,y);
     if (game.phase==='playing')                           hitPauseBtn(x,y);
     hitWordPanel(x,y);
   }
@@ -2837,6 +2821,10 @@ const _speechOverlay = (() => {
   });
   return function sync(){
     const showMenu=game.phase==='menu', showPause=game.phase==='paused';
+    if(game.phase!=='victory'&&!victoryScreen.hidden){
+      victoryScreen.hidden=true;
+      if(disposeVictoryOffer){disposeVictoryOffer();disposeVictoryOffer=null;}
+    }
     if(menu.hidden===showMenu)menu.hidden=!showMenu;
     if(paused.hidden===showPause)paused.hidden=!showPause;
     const showButton=game.phase==='playing'||game.phase==='levelClear';

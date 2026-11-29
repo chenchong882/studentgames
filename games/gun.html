@@ -119,6 +119,8 @@
   #overlay .sub{letter-spacing:6px;color:rgba(255,255,255,.7);margin-bottom:26px;}
   #overlay p{margin:6px 0;font-size:16px;color:rgba(255,255,255,.92);}
   #overlay .go{margin-top:24px;font-size:17px;font-weight:700;color:#ffd878;}
+  #overlay.gun-won{justify-content:safe center;padding:20px;touch-action:pan-y;}
+  #overlay.gun-won h1{font-size:clamp(32px,8vw,52px);}
   #modePanel{display:flex;gap:9px;margin:17px 0 3px;flex-wrap:wrap;justify-content:center;}
   .modeBtn{appearance:none;min-height:45px;padding:9px 15px;border-radius:10px;border:1px solid #6ca8bd;
     color:#fff;background:#274553;font:800 15px inherit;cursor:pointer;}
@@ -1676,9 +1678,15 @@ function winGame(){
   if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();
   document.getElementById('btnPause').classList.add('hidden');
   const sec=Math.max(1,Math.round(survivalSeconds));
-  overlay.innerHTML='<h1>🏆 成功逃生！</h1><div class="sub">T O W N &nbsp; C L E A R</div><p>擊殺 '+kills+' 隻 ・ 武器分數 '+weaponScore+' ・ 存活 '+sec+' 秒</p><p class="go">找對小屋、守住佔領區，就能帶著補給活下去！</p><button class="actionBtn" type="button" onclick="location.reload()">↻ 再守一輪</button>';
+  overlay.innerHTML='<h1 class="sg-win-title">🏆 成功逃生！</h1><div class="sub">T O W N &nbsp; C L E A R</div><p>擊殺 '+kills+' 隻 ・ 武器分數 '+weaponScore+' ・ 存活 '+sec+' 秒</p><p class="go">找對小屋、守住佔領區，就能帶著補給活下去！</p><button class="actionBtn" type="button" onclick="location.reload()" hidden>↻ 再守一輪</button>';
+  overlay.classList.add('gun-won');
   overlay.classList.remove('hidden');
-  RoundReview.show('📚 守城本局學習回顧');
+  const replay=overlay.querySelector('.actionBtn');
+  function showReplay(){
+    replay.hidden=false;
+    replay.focus();
+  }
+  RoundReview.offer('📚 守城本局學習回顧',{offerMount:overlay,onSkip:showReplay,onComplete:showReplay});
 }
 
 /* ============ 彈藥補給（走近自動撿） ============ */

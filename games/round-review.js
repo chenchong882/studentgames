@@ -1,7 +1,7 @@
 (function(){
   'use strict';
   const records=[];
-  let active=null,disposeReview=null,getAudioContext=()=>null;
+  let active=null,disposeOffer=null,disposeReview=null,getAudioContext=()=>null;
   const text=v=>String(v==null?'':v).trim();
   const html=v=>text(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const norm=v=>text(v).toLocaleLowerCase();
@@ -397,8 +397,50 @@
       event.preventDefault();step(dir);
     },dispose(){stopped=true;stopWalk();}};
   }
+  function offer(title,{offerMount,onStart,onSkip,...options}){
+    if(disposeOffer)disposeOffer();
+    const panel=el('div','sg-review-offer');
+    const start=button('複習單字',()=>{dispose();if(onStart)onStart();show(title,options);});
+    start.className='sg-review-offer-start';
+    const close=button('',skip);
+    close.className='sg-review-offer-close';
+    close.setAttribute('aria-label','關閉複習邀請');
+    const mark=el('span','','×');mark.setAttribute('aria-hidden','true');close.appendChild(mark);
+    panel.append(start,close);
+    function skip(){dispose();if(onSkip)onSkip();}
+    function dispose(){
+      panel.remove();
+      document.removeEventListener('keydown',containFocus,true);
+      document.removeEventListener('focusin',containFocus,true);
+      if(disposeOffer===dispose)disposeOffer=null;
+    }
+    function containFocus(event){
+      if(!panel.isConnected||!panel.getClientRects().length||panel.contains(event.target)||window.GameOrientation?.blocked())return;
+      if(event.type==='keydown'){
+        if(event.ctrlKey||event.metaKey||event.altKey)return;
+        event.preventDefault();event.stopImmediatePropagation();
+        if(event.key==='Escape'){skip();return;}
+      }
+      focus(start);
+    }
+    panel.addEventListener('keydown',event=>{
+      event.stopPropagation();
+      if(event.key==='Escape'){event.preventDefault();skip();}
+      if(event.key==='Tab'){
+        event.preventDefault();focus(document.activeElement===start?close:start);
+      }
+    });
+    ['pointerdown','pointerup','mousedown','mouseup','touchstart','touchmove','touchend','click','keyup'].forEach(type=>panel.addEventListener(type,event=>event.stopPropagation(),{passive:true}));
+    offerMount.appendChild(panel);
+    document.addEventListener('keydown',containFocus,true);
+    document.addEventListener('focusin',containFocus,true);
+    disposeOffer=dispose;
+    focus(start);
+    return dispose;
+  }
   function show(title,options){
     options=options||{};
+    if(disposeOffer)disposeOffer();
     if(active)add('unanswered',{},false);
     if(disposeReview)disposeReview();
     ensureStyle();
@@ -556,13 +598,13 @@
   }
   window.RoundReview={
     setAudioContext(getter){getAudioContext=getter;},
-    reset(){records.length=0;active=null;if(disposeReview)disposeReview();},
+    reset(){records.length=0;active=null;if(disposeOffer)disposeOffer();if(disposeReview)disposeReview();},
     begin(item){active=clean(item);},
     correct(item){add('correct',item,false);},
     wrong(item){add('wrong',item,true);},
     unanswered(item){add('unanswered',item,false);},
     endQuestion(){active=null;},
-    show,
+    offer,show,
     get records(){return records.slice();}
   };
 })();

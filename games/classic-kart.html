@@ -171,7 +171,15 @@
       </div>
     </div>
     <aside id="tuning" class="sheet" aria-labelledby="tune-title" hidden><header><h2 id="tune-title">即時調校</h2><button id="close-tune" aria-label="關閉調校">×</button></header><div id="sliders"></div><button id="defaults" class="secondary">恢復預設參數</button></aside>
-    <div id="modal" hidden><section class="sheet dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="course-type"><i class="checker"></i> <span id="dialog-course">CIRCUIT TOUR</span></div><h2 id="dialog-title"></h2><div id="dialog-content"></div><div id="dialog-actions"></div></section></div>
+    <div id="modal" hidden>
+      <section class="sheet dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <button id="dialog-close" type="button" aria-label="關閉並查看完賽成績" hidden>×</button>
+        <div class="course-type"><i class="checker"></i><span id="dialog-course">CIRCUIT TOUR</span></div>
+        <h2 id="dialog-title"></h2>
+        <div id="dialog-content"></div>
+        <div id="dialog-actions"></div>
+      </section>
+    </div>
     <p id="fault" role="alert" hidden></p>
   </main>
   <footer><div class="footer-track"><i class="checker"></i><b id="footer-english">CIRCUIT TOUR</b><span id="footer-course">單字巡迴賽</span></div><div class="shortcuts"><span><kbd>↑</kbd> 油門</span><span><kbd>↓</kbd> 煞車</span><span><kbd>← →</kbd> 轉向</span><span><kbd>Shift</kbd> 甩尾</span><span><kbd>Ctrl</kbd> 氮氣</span></div><span class="touch-hint">觸控駕駛</span></footer>
