@@ -30,7 +30,6 @@
   #weaponText{font-size:12px;font-weight:900;color:#d7f5ff;margin:4px 0;line-height:1.4;}
   #weaponTrack{height:6px;background:rgba(255,255,255,.16);border-radius:5px;overflow:hidden;}
   #weaponFill{height:100%;width:0;background:linear-gradient(90deg,#ffd34d,#ff8c3b);transition:width .25s;}
-  #weaponProgress.recovery #weaponFill{background:#d9433f;}
   #weaponStages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;margin:0;
     box-sizing:border-box;font-size:12px;color:rgba(255,255,255,.82);}
   #weaponStages span{position:relative;padding:3px 0;line-height:1.25;text-align:center;white-space:nowrap;}
@@ -1421,7 +1420,6 @@ const WEAPON=[{name:'手槍',cap:7,rate:.28,damage:1,head:3,color:0x181a1f,scale
   {name:'步槍',cap:20,rate:.18,damage:2,head:6,color:0x4a3b24,scale:1.34}];
 const WEAPON_STAGE=[{score:0,correct:0,kills:0},{score:30,correct:3,kills:15},{score:70,correct:7,kills:40}];
 let wave=0,targetWord=null,roundKind='word',roundUsesPic=false,combo=0,weaponLevel=0,weaponScore=0,weaponCorrect=0,slowT=0,
-  recovering=false,recoverLevel=0,recoveryStreak=0,
   gateReady=false,gateOpen=false,gameWon=false,survivalSeconds=0,exitGate=null;
 const CAPTURE_SECONDS=10,QUESTION_SECONDS=38;
 let captureHouse=null,questionT=QUESTION_SECONDS,captureActive=false,captureCooldown=0,roundTransition=false,transitionT=0;
@@ -1450,44 +1448,30 @@ function earnedWeaponLevel(){
   return level;
 }
 function checkWeaponUpgrade(){
-  if(recovering)return false;const old=weaponLevel,next=earnedWeaponLevel();
-  if(next<=old)return false;setWeaponLevel(next);showObjective('⚡ 答題與擊殺都達標，武器進化：'+weaponName()+'！');return true;
+  const next=earnedWeaponLevel();
+  if(next<=weaponLevel)return false;setWeaponLevel(next);showObjective('⚡ 答題與擊殺都達標，武器進化：'+weaponName()+'！');return true;
 }
 function updateWeaponUI(){
   const p=document.getElementById('weaponProgress'),fill=document.getElementById('weaponFill'),track=document.getElementById('weaponTrack');
   const next=WEAPON_STAGE[Math.min(2,weaponLevel+1)],done=weaponLevel===2;
   // 進度以升級所需的三項條件中最慢的一項為準，避免分數滿了卻還不能升級。
-  const progress=clamp(recovering?recoveryStreak/2:(done?1:Math.min(weaponScore/next.score,weaponCorrect/next.correct,kills/next.kills)),0,1)*100;
-  const label=recovering?('搶救'+WEAPON[recoverLevel].name):(done?'步槍已升滿':('升級'+WEAPON[weaponLevel+1].name));
-  const detail=recovering?('連續答對 '+recoveryStreak+'/2，下一次答錯會失去武器'):('武器分數 '+weaponScore+(done?'':'/'+next.score)+'；答對 '+weaponCorrect+(done?'':'/'+next.correct)+'；擊殺 '+kills+(done?'':'/'+next.kills));
-  p.classList.toggle('recovery',recovering);p.title=label+'：'+detail;fill.style.width=progress+'%';
+  const progress=clamp(done?1:Math.min(weaponScore/next.score,weaponCorrect/next.correct,kills/next.kills),0,1)*100;
+  const label=done?'步槍已升滿':'升級'+WEAPON[weaponLevel+1].name;
+  const detail='武器分數 '+weaponScore+(done?'':'/'+next.score)+'；答對 '+weaponCorrect+(done?'':'/'+next.correct)+'；擊殺 '+kills+(done?'':'/'+next.kills);
+  p.title=label+'：'+detail;fill.style.width=progress+'%';
   track.setAttribute('aria-label',label);track.setAttribute('aria-valuenow',String(Math.round(progress)));track.setAttribute('aria-valuetext',detail);
-  document.getElementById('weaponText').textContent=recovering?('搶救 '+recoveryStreak+'/2・再錯將失去'):
-    (done?'步槍已升滿':('答對 '+Math.min(weaponCorrect,next.correct)+'/'+next.correct+'・擊殺 '+Math.min(kills,next.kills)+'/'+next.kills));
+  document.getElementById('weaponText').textContent=done?'步槍已升滿':('答對 '+Math.min(weaponCorrect,next.correct)+'/'+next.correct+'・擊殺 '+Math.min(kills,next.kills)+'/'+next.kills);
   document.querySelectorAll('#weaponStages span').forEach((el,i)=>{el.classList.toggle('active',i===weaponLevel);if(i===weaponLevel)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');});
-  comboEl.textContent='COMBO ×'+combo+(recovering?' ・ 搶救中':'');
+  comboEl.textContent='COMBO ×'+combo;
   document.querySelector('#ammo .gname').textContent=weaponName();
 }
 function registerCorrect(){
   combo++;const oldHp=hp;hp=Math.min(100,hp+20);document.getElementById('hpText').textContent=hp+' / 100';document.getElementById('hpFill').style.width=hp+'%';
-  if(gameMode==='hard'&&recovering){
-    recoveryStreak++;
-    if(recoveryStreak>=2){
-      const restored=recoverLevel;weaponScore=WEAPON_STAGE[restored].score;weaponCorrect=WEAPON_STAGE[restored].correct;recovering=false;recoverLevel=0;recoveryStreak=0;
-      setWeaponLevel(restored);showObjective('⚡ 連對 2 題，'+weaponName()+'搶救成功！');
-    }
-  }else{
-    weaponCorrect++;weaponScore+=10;checkWeaponUpgrade();
-  }
+  weaponCorrect++;weaponScore+=10;checkWeaponUpgrade();
   updateWeaponUI();return hp-oldHp;
 }
 function registerWrong(){
   combo=0;
-  if(gameMode==='hard'){
-    if(recovering){recovering=false;recoverLevel=0;recoveryStreak=0;weaponScore=0;weaponCorrect=0;setWeaponLevel(0);}
-    else if(weaponLevel>0){recovering=true;recoverLevel=weaponLevel;recoveryStreak=0;weaponScore=0;weaponCorrect=0;setWeaponLevel(0);}
-    else{weaponScore=0;weaponCorrect=0;setWeaponLevel(0);}
-  }
   updateWeaponUI();
 }
 function questionWords(){const list=roundUsesPic?GameData.picturePool(VOCAB):VOCAB;return list.length?list:VOCAB;}
