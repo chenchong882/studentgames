@@ -30,6 +30,10 @@
   #intel .label { font-size: 12px; color: #fbbf24; letter-spacing: 2px; }
   #intel .sentence { font-size: clamp(15px, 2.6vw, 20px); line-height: 1.45; margin-top: 2px; }
   #intel .sentence .blank { color: #fbbf24; font-weight: bold; border-bottom: 2px solid #fbbf24; padding: 0 6px; }
+  #intel .sentence .intel-word { appearance: none; max-width: 100%; border: 0; border-bottom: 2px solid currentColor;
+    background: transparent; font: inherit; font-weight: bold; text-align: start; overflow-wrap: anywhere;
+    pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+  #intel .sentence .intel-word:active { opacity: .75; }
   #stats {
     display: flex; flex-direction: column; gap: 4px; align-items: flex-end;
     font-size: 13px; white-space: nowrap;
@@ -200,7 +204,7 @@
   .overlay > * { flex-shrink:0; }
   .phone-only { display:none; }
   #pause-stats { margin:8px 0 20px; color:#fbbf24; }
-  #controls button:focus-visible, #intel-speak:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+  #controls button:focus-visible, #intel-speak:focus-visible, .intel-word:focus-visible { outline:3px solid #fff; outline-offset:3px; }
   @media(max-width:600px), (pointer:coarse) and (max-height:600px) {
     .desktop-detail, #stats .secondary-stat { display:none; }
     .phone-only { display:inline; }
@@ -216,6 +220,7 @@
     #intel-speak { grid-column:2; grid-row:1; width:44px; height:44px; }
     #intel .sentence { grid-column:1; grid-row:1; font-size:16px; line-height:1.4; margin:0; }
     #intel .sentence .blank { padding:0 2px; border-bottom:0; }
+    #intel .sentence .intel-word { min-width:44px; min-height:44px; text-decoration:underline; text-underline-offset:3px; }
     #mission-note { grid-column:1 / -1; font-size:13px; margin:0; }
     #ap-btn { min-width:88px; padding:8px; font-size:12px; }
     .phone-prompt { color:#cbd5e1; font-size:12px; margin-right:6px; }
@@ -977,6 +982,12 @@ function startRound(){
 function speakRoundPrompt(){
   if(roundType==='en2cn'||roundType==='en2pic')speakWord(answer.word);
 }
+function replayRoundPrompt(event){
+  if(state!=='playing'||!answer||tutorial||isPhoneLandscape())return;
+  speakRoundPrompt();
+  // 滑鼠或觸控重聽後，讓空白鍵與 Z 繼續控制遊戲。
+  if(event.type==='touchend'||event.detail>0)event.currentTarget.blur();
+}
 function setMissionNote(message){GameRuntime.text(document.getElementById('mission-note'),message);overviewDirty=true;}
 function settleQuestion(result,chosen){
   if(roundSettled)return;
@@ -995,12 +1006,13 @@ function renderIntel(){
   if(intelMode === 'cloze'){
     const html = escapeIntel(answer.cloze).replace(/\{W\}/g, '<span class="blank">______</span>');
     el.innerHTML = html + ` <span class="desktop-detail" style="color:#94a3b8">（填入空格的字＝你的目標）</span>`;
-  } else if(intelMode === 'en2cn'){
-    el.innerHTML = `<span class="desktop-detail">Target: </span><span class="phone-only phone-prompt">找中文</span><span class="blank">${escapeIntel(answer.word)}</span>` +
-      ` <span class="desktop-detail" style="color:#94a3b8">— 狙殺這個單字「中文意思」所在樓層的目標</span>`;
-  } else if(intelMode === 'en2pic'){
-    el.innerHTML = `<span class="desktop-detail">Target: </span><span class="phone-only phone-prompt">找圖片</span><span class="blank">${escapeIntel(answer.word)}</span>` +
-      ` <span class="desktop-detail" style="color:#94a3b8">— 狙殺對應「圖片」所在樓層的目標</span>`;
+  } else if(intelMode === 'en2cn' || intelMode === 'en2pic'){
+    const picture = intelMode === 'en2pic';
+    const hint = picture ? '狙殺對應「圖片」所在樓層的目標' : '狙殺這個單字「中文意思」所在樓層的目標';
+    el.innerHTML = `<span class="desktop-detail">Target: </span><span class="phone-only phone-prompt">${picture ? '找圖片' : '找中文'}</span>` +
+      `<button class="blank intel-word" type="button" title="重聽發音"><span lang="en">${escapeIntel(answer.word)}</span></button>` +
+      ` <span class="desktop-detail" style="color:#94a3b8">— ${hint}</span>`;
+    WordAudio.bindReplay(el.querySelector('.intel-word'),replayRoundPrompt);
   } else {
     el.innerHTML = `<span class="desktop-detail">Target: the word meaning </span><span class="phone-only phone-prompt">找英文</span><span class="blank">「${escapeIntel(answer.meaning)}」</span>` +
       (answer.pos ? ` <span class="desktop-detail" style="color:#94a3b8">(${escapeIntel(answer.pos)})</span>` : '') +
@@ -2941,9 +2953,7 @@ document.querySelectorAll('.mode-btn').forEach(b=>{
   b.addEventListener('click', ()=>{ if(!b.disabled){ mode=b.dataset.mode; try{localStorage.setItem('sniperMode3',mode);}catch(e){} refreshStartUI(); } });
 });
 document.getElementById('start-sniper-btn').addEventListener('click',()=>startGame(mode));
-WordAudio.bindReplay(document.getElementById('intel-speak'), ()=>{
-  if(state==='playing' && answer && (intelMode==='en2cn' || intelMode==='en2pic')) speakWord(answer.word);
-});
+WordAudio.bindReplay(document.getElementById('intel-speak'),replayRoundPrompt);
 const themeChipsBox = document.getElementById('theme-chips');
 if(themeChipsBox) themeChipsBox.addEventListener('click', ()=> setTimeout(refreshStartUI, 0));  // 換主題後重新檢查來源
 refreshStartUI();
