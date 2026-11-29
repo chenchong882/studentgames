@@ -41,7 +41,7 @@
   #missionLine{display:flex;align-items:center;justify-content:center;gap:12px;}
   #question{min-width:0;padding:4px 8px;border:1px solid rgba(185,235,255,.45);border-radius:7px;
     background:rgba(14,42,52,.72);color:#fff;font-family:inherit;font-size:17px;font-weight:800;text-shadow:inherit;cursor:pointer;
-    pointer-events:auto;touch-action:manipulation;-webkit-appearance:none;appearance:none;}
+    pointer-events:auto;touch-action:none;-webkit-appearance:none;appearance:none;}
   #question:active{background:rgba(35,91,105,.9);transform:scale(.98);}
   #question:focus-visible{outline:3px solid #fff;outline-offset:2px;}
   #questionTimer{flex:none;padding-left:12px;border-left:1px solid rgba(255,255,255,.28);
@@ -1506,9 +1506,28 @@ function setQuestion(say=true){
   if(say)speakQuestionTwice(targetWord.word);assignHouseAnswers();
 }
 function replayQuestionWord(){if(playing&&!paused&&targetWord)speakWord(targetWord.word);}
+const questionTouches=new Map();
 questionEl.addEventListener('click',replayQuestionWord);
-questionEl.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
-questionEl.addEventListener('touchend',e=>e.stopPropagation(),{passive:true});
+questionEl.addEventListener('touchstart',e=>{
+  for(const touch of e.changedTouches){
+    if(questionEl.contains(touch.target))questionTouches.set(touch.identifier,e.touches.length>1);
+  }
+},{passive:true});
+questionEl.addEventListener('touchend',e=>{
+  let replay=false;
+  for(const touch of e.changedTouches){
+    const startedWithOtherTouch=questionTouches.get(touch.identifier);
+    questionTouches.delete(touch.identifier);
+    if(startedWithOtherTouch===undefined||(!startedWithOtherTouch&&!e.touches.length))continue;
+    // 多指操作可能沒有 click，直接在按鈕的觸控事件中重播。
+    e.preventDefault();
+    if(questionEl.contains(document.elementFromPoint(touch.clientX,touch.clientY)))replay=true;
+  }
+  if(replay)replayQuestionWord();
+},{passive:false});
+questionEl.addEventListener('touchcancel',e=>{
+  for(const touch of e.changedTouches)questionTouches.delete(touch.identifier);
+},{passive:true});
 function spawnCrowd(count){for(let i=0;i<count;i++)spawnZombie('normal');}
 function clearWaveEnemies(){
   for(const z of zombies)if(z.userData.alive&&z!==boss){z.userData.alive=false;z.userData.deadT=.72;if(z.userData.warn)z.userData.warn.visible=false;}
@@ -2032,6 +2051,7 @@ let stickId=null,lookId=null,fireTouchId=null,stickVec={x:0,y:0},dashZoneEntered
 addEventListener('touchstart',e=>{
   if(!playing||paused)return;
   for(const t of e.changedTouches){
+    if(questionEl.contains(t.target))continue;
     const el=document.elementFromPoint(t.clientX,t.clientY);
     if(el&&(el.id==='fireBtn')){fire();fireHeld=true;fireTouchId=t.identifier;fireLookLast={x:t.clientX,y:t.clientY};el.classList.add('active');continue;}
     if(el&&(el.id==='reloadBtn')){reload();continue;}
@@ -2070,6 +2090,7 @@ function releaseTouch(e){
 }
 function resetTouchControls(){
   for(const code of Object.keys(key)) key[code]=false;
+  questionTouches.clear();
   stickId=null;lookId=null;fireTouchId=null;stickVec={x:0,y:0};dashZoneEntered=false;fireHeld=false;
   knob.style.left='50%';knob.style.top='50%';dashBtn.classList.remove('targeted');document.getElementById('fireBtn').classList.remove('active');
 }
