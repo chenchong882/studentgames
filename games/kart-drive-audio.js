@@ -42,6 +42,12 @@
 
     let lastTime = null, lastSpeed = 0, load = 0;
     let lastBoost = null, burstAt = -Infinity, stopped = false;
+    let volume = 1;
+    function setVolume(scale) {
+      if (stopped || scale === volume) return;
+      volume = scale;
+      output.gain.setTargetAtTime(volume, ctx.currentTime, .035);
+    }
     function update(state) {
       if (stopped) return;
       const { speed, elapsed, boost, drifting, driftCharge } = state;
@@ -80,7 +86,9 @@
           tires.filter, tires.level, wind.filter, wind.level, output]) node.disconnect();
       }
       if (ctx.state === 'running') {
-        output.gain.setValueAtTime(1, now);
+        const level = output.gain.value;
+        output.gain.cancelScheduledValues(now);
+        output.gain.setValueAtTime(level, now);
         output.gain.linearRampToValueAtTime(0, now + .025);
         engine.onended = disconnect;
         for (const source of sources) source.stop(now + .03);
@@ -89,7 +97,7 @@
         disconnect();
       }
     }
-    return { update, stop };
+    return { update, setVolume, stop };
   }
   window.KartDriveAudio = { create };
 })();

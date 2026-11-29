@@ -15,27 +15,41 @@
     return GameData.uniqueWords(words.filter(w => w.word && w.chinese));
   }
 
-  function questions(words, count) {
+  function pictureWords(words) {
+    // The same emoji can arrive with or without an explicit presentation selector.
+    const emojiGlyph = /^(?:[#*0-9]\u20e3|[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200d\u{e0020}-\u{e007f}]+)$/u;
+    const pictures = words.flatMap(entry => {
+      const emoji = entry.emoji?.replace(/[\uFE0E\uFE0F]/g, '');
+      return emoji && emojiGlyph.test(emoji) ? [{ entry, emoji }] : [];
+    });
+    return GameData.picturePool(pictures).map(({ entry }) => entry);
+  }
+
+  function questions(words, count, mode = 'text') {
+    const picture = mode === 'listen-picture';
+    const pool = picture ? pictureWords(words) : words;
+    if (pool.length < 3) return [];
+    const choiceKey = picture ? entry => entry.emoji : entry => entry.chinese.toLocaleLowerCase();
     const deck = [];
     let previous = '';
     while (deck.length < count) {
-      const bag = shuffle(words);
+      const bag = shuffle(pool);
       if (bag[0].word === previous)
         [bag[0], bag[1]] = [bag[1], bag[0]];
       for (const answer of bag) {
-        const distractors = [], used = new Set([answer.chinese.toLocaleLowerCase()]);
-        const candidates = shuffle(words);
+        const distractors = [], used = new Set([choiceKey(answer)]);
+        const candidates = shuffle(pool);
         for (const candidate of candidates) {
-          const meaning = candidate.chinese.toLocaleLowerCase();
-          if (candidate.word === answer.word || used.has(meaning))
+          const key = choiceKey(candidate);
+          if (candidate.word === answer.word || used.has(key))
             continue;
-          used.add(meaning);
+          used.add(key);
           distractors.push(candidate);
           if (distractors.length === 2)
             break;
         }
         const choices = shuffle([answer, ...distractors]);
-        deck.push({ answer, choices, correctLane: choices.indexOf(answer) });
+        deck.push({ answer, choices, correctLane: choices.indexOf(answer), picture });
         if (deck.length === count)
           break;
       }
@@ -100,7 +114,7 @@
       matrices.forEach((m, i) => parts.setMatrixAt(i, m));
       scene.add(parts);
     }
-    function paintLane({ c, tex }, lane, word) {
+    function paintLane({ c, tex }, lane, value, picture) {
       c.fillStyle = '#255d70';
       c.fillRect(0, 0, 768, 212);
       c.fillStyle = '#174254';
@@ -111,12 +125,23 @@
       c.font = 'bold 30px Arial';
       c.fillText(['◀   LEFT', '◆   CENTER', 'RIGHT   ▶'][lane], 384, 26);
       c.fillStyle = '#fff8e6';
-      c.font = 'bold 79px Arial';
-      c.fillText(word, 384, 132, 722);
+      if (picture) {
+        c.fillRect(262, 58, 244, 146);
+        c.fillStyle = '#174254';
+        c.font = '126px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+        c.fillText(value, 384, 132, 220);
+      } else {
+        c.font = 'bold 79px Arial';
+        c.fillText(value, 384, 132, 722);
+      }
       tex.needsUpdate = true;
     }
     function set(index, question) {
-      plates[index].forEach((p, lane) => paintLane(p, lane, question?.choices[lane]?.word || '◇'));
+      const picture = question?.picture;
+      plates[index].forEach((p, lane) => {
+        const choice = question?.choices[lane];
+        paintLane(p, lane, (picture ? choice?.emoji : choice?.word) || '◇', picture);
+      });
     }
     plates.forEach((_, i) => set(i, null));
     return { set };
@@ -137,5 +162,5 @@
     return answerLane(previousLateral + (lateral - previousLateral) * fraction, track.halfWidth);
   }
 
-  window.ClassicGates = { prepare, questions, build, answerLane, stationFor, crossingLane };
+  window.ClassicGates = { prepare, pictureWords, questions, build, answerLane, stationFor, crossingLane };
 })();

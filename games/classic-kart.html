@@ -21,6 +21,9 @@
   <script defer src="./classic-kart/rivals.js"></script>
   <script defer src="./classic-kart/kart.js"></script>
   <script defer src="./classic-kart/gates.js"></script>
+  <script defer src="../data/word-audio-manifest.js"></script>
+  <script defer src="./word-audio.js"></script>
+  <script defer src="./classic-kart/listening.js"></script>
   <script defer src="./classic-kart/race.js"></script>
 </head>
 <body data-phase="grid">
@@ -88,13 +91,23 @@
       <h1 id="course-title" lang="en">CIRCUIT<br><em>TOUR</em></h1>
       <h2>單字巡迴賽</h2>
       <p class="race-facts"><span><svg><use href="#flag"/></svg>3 圈</span><span>7 位 AI 對手</span><span><svg><use href="#route"/></svg>每圈 4 道單字門</span></p>
-      <fieldset class="race-difficulty">
-        <legend>AI 對手難度</legend>
-        <div class="difficulty-options">
-          <label><input type="radio" name="difficulty" value="normal" checked><span>普通<small>標準配速</small></span></label>
-          <label><input type="radio" name="difficulty" value="hard"><span>困難<small>甩尾搶冠</small></span></label>
-        </div>
-      </fieldset>
+      <div class="race-options">
+        <fieldset class="race-difficulty">
+          <legend>AI 對手難度</legend>
+          <div class="race-option-buttons">
+            <label><input type="radio" name="difficulty" value="normal" checked><span>普通<small>標準配速</small></span></label>
+            <label><input type="radio" name="difficulty" value="hard"><span>困難<small>甩尾搶冠</small></span></label>
+          </div>
+        </fieldset>
+        <fieldset aria-describedby="question-mode-note">
+          <legend>題型</legend>
+          <div class="race-option-buttons">
+            <label><input type="radio" name="question-mode" value="text" checked><span>中文選字</span></label>
+            <label><input id="question-mode-listening" type="radio" name="question-mode" value="listen-picture" disabled><span>聽音選圖</span></label>
+          </div>
+        </fieldset>
+        <p id="question-mode-note" hidden>聽音選圖需要至少 3 個可辨識圖案。</p>
+      </div>
       <label class="course-choice" for="course-choice">賽道 <select id="course-choice"><option value="random">隨機抽賽道</option></select><canvas id="choice-map" width="222" height="158" aria-hidden="true" hidden></canvas></label>
       <button class="primary" id="start" disabled>準備賽道中…</button>
       <p class="launch-tip"><span class="launch-key">倒數到 <b>1</b>，按住油門衝刺起跑。</span><span class="launch-touch">看到 <b>GO!</b> 時，點右下「衝刺」起跑。</span></p>
@@ -117,7 +130,14 @@
         <ol id="field-order" aria-label="車手即時排名"></ol>
         <button id="recover" type="button" title="回到賽道中央（R）" aria-label="回到賽道中央"><svg aria-hidden="true"><use href="#recover-icon"/></svg></button>
       </aside>
-      <div id="question" hidden><span class="question-cap">開進正確的英文門，答對得氮氣</span><strong id="prompt"></strong><div id="choices"><span></span><span></span><span></span></div></div>
+      <div id="question" hidden>
+        <div class="question-heading">
+          <span id="question-cap" class="question-cap">開進正確的英文門，答對得氮氣</span>
+          <button id="replay-word" type="button" title="重播單字" aria-label="重播單字" hidden><svg aria-hidden="true"><use href="#sound"/></svg></button>
+        </div>
+        <strong id="prompt"></strong>
+        <div id="choices"><span></span><span></span><span></span></div>
+      </div>
       <div id="feedback" role="status" hidden></div>
       <div id="countdown" role="status" hidden></div>
       <span id="launch-cue">按住油門</span>

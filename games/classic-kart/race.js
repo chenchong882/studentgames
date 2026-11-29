@@ -4,7 +4,7 @@
   const showFailure = message => { el('fault').textContent = message; el('fault').hidden = false; };
   if (![window.THREE, window.ClassicCourses, window.ClassicLandscapes, window.ClassicExtraWorlds,
         window.ClassicCity, window.ClassicDrive, window.ClassicRivals, window.ClassicKartArt,
-        window.ClassicGates, window.GameData, window.WORD_BANK].every(Boolean)) {
+        window.ClassicGates, window.ClassicKartListening, window.GameData, window.WORD_BANK].every(Boolean)) {
     showFailure('賽道資料未載入完整，請重新整理。');
     return;
   }
@@ -88,6 +88,13 @@
   let phase = 'grid', beforePause = 'grid', modalKind = '', elapsed = 0, countdown = 3;
   let progress = 0, projection = track.project(car.x, car.z, 0), gateIndex = 0, deck = [], records = [], correct = 0;
   let question = null, feedbackTime = 0, goTime = 0, cameraMode = 0, dirty = true, accum = 0, last = 0;
+  const textMode = document.querySelector('input[name="question-mode"][value="text"]');
+  const pictureMode = el('question-mode-listening'), questionModeNote = el('question-mode-note');
+  const questionPanel = el('question'), questionCap = el('question-cap'), prompt = el('prompt');
+  const choiceLabels = [...el('choices').children], replayWord = el('replay-word');
+  const textQuestionHint = '開進正確的英文門，答對得氮氣';
+  const pictureQuestionHint = '聽單字，開進對應的圖片門';
+  let questionMode = 'text';
   let pixelLimit = Math.min(window.devicePixelRatio || 1, 1.5), slowFrames = 0;
   const keys = new Set(), pointers = new Map(), inputs = { autoMini: true }, requested = {}, inputEvents = [];
   const steeringPad = document.querySelector('.touch-steering');
@@ -183,6 +190,25 @@
   let words = ClassicGates.prepare(WORD_BANK.getWords());
   let nextPayload, hasNextPayload = false;
 
+  function syncQuestionModes() {
+    const meanings = new Set();
+    const uniqueMeanings = words.filter(entry => {
+      const meaning = entry.chinese.toLocaleLowerCase();
+      if (meanings.has(meaning)) return false;
+      meanings.add(meaning);
+      return true;
+    });
+    const pictures = ClassicGates.pictureWords(words);
+    textMode.disabled = uniqueMeanings.length < 3;
+    pictureMode.disabled = pictures.length < 3;
+    if (textMode.disabled && !pictureMode.disabled) pictureMode.checked = true;
+    if (pictureMode.disabled && !textMode.disabled) textMode.checked = true;
+    questionModeNote.textContent = pictureMode.disabled ? '聽音選圖需要至少 3 個可辨識圖案。'
+      : textMode.disabled ? '中文選字需要至少 3 種不同的中文意思。' : '';
+    questionModeNote.hidden = !questionModeNote.textContent;
+    return textMode.disabled ? (pictureMode.disabled ? uniqueMeanings : pictures) : words;
+  }
+
   function applyLesson(raw) {
     if (phase !== 'grid' && phase !== 'finished') {
       nextPayload = raw;
@@ -191,10 +217,9 @@
     }
     hasNextPayload = false;
     nextPayload = undefined;
-    const payload = GameData.prepare(raw), options = ClassicGates.prepare(payload.words);
-    const distinct = new Set(options.map(w => w.chinese.toLowerCase()));
-    words = options;
-    GameData.report(payload, distinct.size < 3 ? options.filter((w, i, a) => a.findIndex(v => v.chinese.toLowerCase() === w.chinese.toLowerCase()) === i) : options, 3, '#lesson', '每座門有 3 個不同選項。');
+    const payload = GameData.prepare(raw);
+    words = ClassicGates.prepare(payload.words);
+    GameData.report(payload, syncQuestionModes(), 3, '#lesson', '每座門有 3 個不同選項。');
     el('start').disabled = !GameData.ready();
     if (raw) {
       el('hub').href = '../index.html#lessonData=' + encodeURIComponent(JSON.stringify(raw));
@@ -220,6 +245,7 @@
     return Math.floor(n / 6000) + ':' + String(Math.floor(n / 100) % 60).padStart(2, '0') + '.' + String(n % 100).padStart(2, '0');
   };
   const music = el('race-music'), musicLevel = .24;
+  const duckedMusicLevel = musicLevel * .22, duckedEngineLevel = .24;
   const lobbyMusic = music.getAttribute('src');
   const courseMusic = {
     dunes: ['../assets/music/Desert Dash 2000.mp3'],
@@ -230,7 +256,8 @@
   const remainingSongs = new Map();
   let raceMusic = lobbyMusic;
   music.volume = musicLevel;
-  let ctx = null, motor = null, sound = true, audioUnlocked = false;
+  let ctx = null, motor = null, musicGain = null, sound = true, audioUnlocked = false, questionDucked = false;
+  const listening = ClassicKartListening.create({ getContext: () => ctx, setDucked: setQuestionDucked });
   try {
     sound = localStorage.getItem('classic-kart-sound') !== 'off';
   }
@@ -240,6 +267,16 @@
     el('audio').setAttribute('aria-label', sound ? '關閉音樂與音效' : '開啟音樂與音效');
     el('audio').setAttribute('aria-pressed', String(sound));
     el('audio').querySelector('use').setAttribute('href', sound ? '#sound' : '#mute');
+  }
+
+  function setQuestionDucked(active) {
+    questionDucked = active;
+    const musicVolume = active ? duckedMusicLevel : musicLevel;
+    if (musicGain)
+      musicGain.gain.setTargetAtTime(musicVolume, ctx.currentTime, .025);
+    else
+      music.volume = musicVolume;
+    motor?.setVolume(active ? duckedEngineLevel : 1);
   }
 
   function unlock() {
@@ -257,9 +294,10 @@
       // Mix the music below the engine on devices with hardware-controlled media volume.
       if (firstUse && location.protocol !== 'file:' && ctx.createMediaElementSource) {
         const gain = ctx.createGain();
-        gain.gain.value = musicLevel;
+        gain.gain.value = questionDucked ? duckedMusicLevel : musicLevel;
         gain.connect(ctx.destination);
         ctx.createMediaElementSource(music).connect(gain);
+        musicGain = gain;
         music.volume = 1;
       }
     }
@@ -297,7 +335,10 @@
       motor = null;
       return;
     }
-    motor ||= KartDriveAudio.create(ctx);
+    if (!motor) {
+      motor = KartDriveAudio.create(ctx);
+      motor.setVolume(questionDucked ? duckedEngineLevel : 1);
+    }
   }
 
   function beep(hz, duration, delay = 0) {
@@ -319,10 +360,17 @@
     unlock();
     syncAudio();
   });
-  el('audio').onclick = () => { sound = !sound; audioLabel(); unlock(); syncAudio(); try {
-    localStorage.setItem('classic-kart-sound', sound ? 'on' : 'off');
-  }
-  catch (_) { } };
+  el('audio').onclick = () => {
+    const restartWord = !sound && listening.needsExclusiveAudio();
+    if (restartWord) listening.stop();
+    sound = !sound;
+    audioLabel();
+    unlock();
+    syncAudio();
+    if (restartWord) playQuestion();
+    try { localStorage.setItem('classic-kart-sound', sound ? 'on' : 'off'); }
+    catch (_) { }
+  };
   audioLabel();
 
   function syncLaunchButton() {
@@ -333,6 +381,7 @@
   }
 
   function phaseTo(value) {
+    if (phase === 'race' && value !== 'race') listening.stop();
     phase = value;
     document.body.dataset.phase = value;
     const onGrid = value === 'grid';
@@ -353,6 +402,7 @@
     if (!['race', 'countdown'].includes(value))
       document.body.classList.remove('boosting');
     syncAudio();
+    if (value === 'race') playQuestion();
     dirty = true;
   }
 
@@ -548,6 +598,8 @@
       returnToGrid();
     if (!GameData.ready() || words.length < 3)
       return;
+    questionMode = pictureMode.checked && !pictureMode.disabled ? pictureMode.value : 'text';
+    if (questionMode === 'listen-picture') listening.unlock();
     unlock();
     clearInputs();
     closeModal();
@@ -556,7 +608,7 @@
     changeCourse(replayCourse || drawCourse());
     raceMusic = drawRaceMusic(track.id);
     resetRace(ClassicRivals.playerStart(track));
-    deck = ClassicGates.questions(words, totalGates);
+    deck = ClassicGates.questions(words, totalGates, questionMode);
     difficulty = document.querySelector('input[name="difficulty"][value="hard"]:checked') ? 'hard' : 'normal';
     lineUpRivals();
     track.gates.forEach((_, i) => gates.set(i, deck[i]));
@@ -600,43 +652,73 @@
     dirty = true;
   }
 
+  function playQuestion() {
+    if (phase !== 'race' || !question?.picture) return;
+    const current = question;
+    questionCap.textContent = pictureQuestionHint;
+    listening.play(current.answer.word, () => {
+      if (question === current && phase === 'race')
+        questionCap.textContent = '點喇叭重播，再開進對應的圖片門';
+    });
+  }
+
+  replayWord.onclick = () => {
+    if (phase !== 'race' || !question?.picture) return;
+    listening.unlock();
+    playQuestion();
+  };
+
   function setQuestion(q) {
     if (q === question)
       return;
+    if (question?.picture) listening.stop();
     question = q;
-    el('question').hidden = !q;
-    if (q) {
-      el('prompt').textContent = q.answer.chinese;
-      [...el('choices').children].forEach((e, i) => e.textContent = q.choices[i].word);
-    }
+    questionPanel.hidden = !q;
+    if (!q) return;
+    const picture = !!q.picture;
+    questionPanel.classList.toggle('picture-question', picture);
+    questionCap.textContent = picture ? pictureQuestionHint : textQuestionHint;
+    prompt.hidden = picture;
+    prompt.textContent = picture ? '' : q.answer.chinese;
+    replayWord.hidden = !picture;
+    choiceLabels.forEach((label, i) => { label.textContent = picture ? q.choices[i].emoji : q.choices[i].word; });
+    playQuestion();
   }
 
-  function notify(msg, wrong = false, seconds = 1.4) {
+  function notify(msg, wrong = false, seconds = 1.4, answer = null) {
     const tag = el('feedback');
     tag.textContent = msg;
+    if (answer) {
+      const spelling = document.createElement('span');
+      spelling.lang = 'en';
+      spelling.textContent = answer.word;
+      tag.prepend(spelling, ' ＝ ' + answer.chinese + ' · ');
+    }
     tag.classList.toggle('wrong', wrong);
+    tag.classList.toggle('picture-feedback', !!answer);
     tag.hidden = false;
     feedbackTime = seconds;
   }
 
   function scoreGate(index, lane) {
     const q = deck[index], hit = lane === q.correctLane, selected = q.choices[lane];
+    const revealedAnswer = q.picture ? q.answer : null;
+    setQuestion(null);
     records.push({ word: q.answer.word, chinese: q.answer.chinese, picked: selected.word, hit });
     if (hit) {
       correct++;
       const stored = drive.awardQuizNitro(car);
-      notify(stored ? '答對！氮氣 +1（' + car.stock + '/' + cfg.slots + '）' : '答對！兩瓶氮氣已滿');
+      notify(stored ? '答對！氮氣 +1（' + car.stock + '/' + cfg.slots + '）' : '答對！兩瓶氮氣已滿', false, q.picture ? 2.2 : 1.4, revealedAnswer);
       beep(740, .13);
       beep(990, .16, .08);
     }
     else {
       drive.penalize(car);
-      notify(q.answer.chinese + ' ＝ ' + q.answer.word, true, 2.2);
+      notify(q.picture ? '答錯' : q.answer.chinese + ' ＝ ' + q.answer.word, true, 2.2, revealedAnswer);
       beep(245, .18);
       beep(175, .18, .10);
     }
     gateIndex++;
-    setQuestion(null);
     // Leave the gate the driver just answered intact until it disappears behind the camera.
   }
 
@@ -662,7 +744,10 @@
     const target = gateIndex < totalGates ? ClassicGates.stationFor(track, gateIndex) : Infinity;
     const remaining = target - progress;
     // Once a question is on screen, braking cannot make it flicker off during approach.
-    const readingDistance = question ? 335 : clamp(45 + car.speed * 3.65, 140, 325);
+    const pictureLead = 640;
+    const readingDistance = questionMode === 'listen-picture'
+      ? (question ? pictureLead : clamp(75 + car.speed * 5.65, 175, pictureLead))
+      : (question ? 335 : clamp(45 + car.speed * 3.65, 140, 325));
     const lane = ClassicGates.crossingLane(track, target, from, progress, previous.lateral, projection.lateral);
     if (lane !== null) {
       scoreGate(gateIndex, lane);
@@ -717,6 +802,7 @@
     if (phoneInPortrait()) return;
     closeModal();
     clearInputs();
+    if (questionMode === 'listen-picture') listening.unlock();
     unlock();
     phaseTo(beforePause);
     last = 0;
@@ -772,7 +858,7 @@
     }
     content.appendChild(list);
     const p = document.createElement('p');
-    p.textContent = '讀上方的中文，開進對應的英文門。氮氣已滿時答對仍計分，答錯會短暫緩速。';
+    p.textContent = (pictureMode.checked ? '聽單字，開進對應的圖片門。想再聽一次，可以點題目旁的喇叭。' : '讀上方的中文，開進對應的英文門。') + '氮氣已滿時答對仍計分，答錯會短暫緩速。';
     content.appendChild(p);
     action(interrupted ? '回到比賽' : '回到起跑線', interrupted ? resume : closeModal, true).focus();
   }
@@ -805,7 +891,7 @@
     openModal('result', '第 ' + place + ' 名衝線！');
     showRaceStats();
     action(courseChoice.value === 'random' ? '下一場隨機賽' : '重新開始', () => begin(), true).focus();
-    action('更換賽道與難度', returnToGrid);
+    action('更換比賽設定', returnToGrid);
     action('返回遊戲大廳', returnToHub);
   }
 
@@ -971,7 +1057,10 @@
     if (document.hidden) away();
     syncAudio();
   });
-  window.addEventListener('pagehide', () => music.pause());
+  window.addEventListener('pagehide', () => {
+    listening.stop();
+    music.pause();
+  });
   window.addEventListener('pageshow', syncAudio);
   // Drive buttons act on Pointer Events. On iPad also cancel the native tap
   // that follows them, while leaving click-based HUD buttons and sheets usable.
@@ -1304,6 +1393,7 @@
       gateIndex, question: question ? { correctLane: question.correctLane, choices: question.choices.map(w => w.word), meaning: question.answer.chinese } : null,
       correct, wrong: records.length - correct, vocabCount: words.length, cameraMode, fov: camera.fov, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles }) };
   view.addEventListener('webglcontextlost', () => { away(); showFailure('3D 顯示已中斷，請重新整理以載入賽道。'); });
+  syncQuestionModes();
   el('start').disabled = !GameData.ready();
   el('start').innerHTML = '開始競速 <svg aria-hidden="true"><use href="#arrow"/></svg>';
   resize();
