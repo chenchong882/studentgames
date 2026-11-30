@@ -358,6 +358,7 @@
 <script src="lesson-data.js"></script>
 <script src="game-setup.js"></script>
 <script src="game-runtime.js"></script>
+<script src="background-music.js"></script>
 </head>
 <body>
 <div id="game-wrap">
@@ -634,11 +635,12 @@ function fadeBgm(to,ms,onDone){
 }
 function startBgm(){
   const a=ensureBgmAudio(); a.volume=0;
-  const p=a.play(); if(p&&p.catch)p.catch(()=>{});
+  GameMusic.play(a);
   fadeBgm(0.7,800);
 }
 function stopBgm(){
   if(!bgmAudio)return;
+  GameMusic.cancelRetry(bgmAudio);
   fadeBgm(0,500,()=>{try{bgmAudio.pause();}catch(e){}});
 }
 
@@ -1720,11 +1722,11 @@ function drawBoss(now) {
 
 function startGame(difficulty) {
   if (GameOrientation.blocked() || !GameData.ready()) return;
+  startBgm();
   gameActions = [];
   unlockSpeech();   // 真實按鈕點擊：解鎖 iOS 發音
   RoundReview.reset();
   audio();
-  startBgm();
   let diff = difficulty || game.difficulty || "hard";
   try{ localStorage.setItem('shipMode3', diff); }catch(e){}
   Object.assign(game, {

@@ -649,6 +649,7 @@
 <script src="lesson-data.js"></script>
 <script src="game-setup.js"></script>
 <script src="game-runtime.js"></script>
+<script src="background-music.js"></script>
 </head>
 <body>
     <main class="shell">
@@ -906,7 +907,7 @@
     bgImage.src = "../assets/miner-visual-concept.png";
 
     /* ── 背景音樂（Gold Pan Hoedown.mp3） ── */
-    let bgmAudio=null,bgmFade=null;
+    let bgmAudio=null,bgmFade=null,bgmSpeechTimer=0;
     function ensureBgmAudio(){
       if(bgmAudio)return bgmAudio;
       bgmAudio=new Audio('../assets/music/Gold Pan Hoedown.mp3');
@@ -920,12 +921,15 @@
       bgmFade=setInterval(()=>{ i++; a.volume=Math.min(1,Math.max(0,from+d*i)); if(i>=steps){clearInterval(bgmFade);if(onDone)onDone();} },30);
     }
     function startBgm(){
+      clearTimeout(bgmSpeechTimer); bgmSpeechTimer=0;
       const a=ensureBgmAudio(); a.volume=0;
-      const p=a.play(); if(p&&p.catch)p.catch(()=>{});
+      GameMusic.play(a);
       fadeBgm(0.7,800);
     }
     function stopBgm(){
       if(!bgmAudio)return;
+      clearTimeout(bgmSpeechTimer); bgmSpeechTimer=0;
+      GameMusic.cancelRetry(bgmAudio);
       fadeBgm(0,500,()=>{try{bgmAudio.pause();}catch(e){}});
     }
 
@@ -1478,12 +1482,13 @@
 
     function startGame() {
         if (!GameData.ready()) return;
+        startBgm();
+        primeSpeech();
         lastFrameTime = performance.now();
         pendingNextRoundTimer = null;
         RoundReview.reset();
         resetStats();
         gamePhase = "PLAYING";
-        startBgm();
         setStatus("第 1 關");
         setMessage("第 1 關開始！看題目抓正確金塊", "good", 170);
         initLevel(true);
@@ -1611,14 +1616,28 @@
         msg.rate = 0.82;
         msg.pitch = 1;
 
-        /* 唸字時把 BGM 讓開，避免 iOS 兩個音源搶音訊工作階段導致沒聲 */
-        if (bgmAudio) { clearInterval(bgmFade); bgmAudio.volume = 0; }
-        const restoreBgm = () => { if (bgmAudio && gamePhase === "PLAYING" && !paused && !shopOpen) fadeBgm(0.7, 450); };
-        msg.onend = restoreBgm;
-        msg.onerror = restoreBgm;
+        /* 系統朗讀未回報結束時也要恢復音樂，避免第一題後整局靜音。 */
+        if (bgmAudio) {
+            clearInterval(bgmFade);
+            clearTimeout(bgmSpeechTimer);
+            GameMusic.cancelRetry(bgmAudio);
+            bgmAudio.volume = 0;
+            const restoreBgm = () => {
+                if (bgmSpeechTimer !== timer) return;
+                clearTimeout(timer);
+                bgmSpeechTimer = 0;
+                if (gamePhase === "PLAYING" && !paused && !shopOpen) {
+                    GameMusic.play(bgmAudio);
+                    fadeBgm(0.7, 450);
+                }
+            };
+            const timer = setTimeout(restoreBgm, 6000);
+            bgmSpeechTimer = timer;
+            msg.onend = msg.onerror = restoreBgm;
+        }
 
         if (window.speechSynthesis.speaking || window.speechSynthesis.pending) window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(msg);
+        try { window.speechSynthesis.speak(msg); } catch (e) { msg.onerror?.(); }
     }
 
     let cartCanvasRect = null;
@@ -2785,7 +2804,6 @@
 
     /* 開始 / 再玩一次一律走真實按鈕：iOS 才解得開語音與 BGM 的自動播放 */
     function beginGame() {
-        primeSpeech();
         clampMode();
         minerTutorialStep = 0; minerTutorialCompleteAt = 0; tutorialEl.hidden = true;
         startGame();
@@ -2796,7 +2814,7 @@
     document.getElementById("miner-tutorial-skip").addEventListener("click", finishMinerTutorial);
     document.getElementById("miner-tutorial-replay").addEventListener("click", () => {
         if (gamePhase === "PLAYING") return;
-        closeGuide(); primeSpeech(); clampMode(); startGame(); startMinerTutorial();
+        closeGuide(); clampMode(); startGame(); startMinerTutorial();
     });
 
     /* 上方車子／繩子可以拖曳；只有礦坑區域的點擊才發射或收回。 */

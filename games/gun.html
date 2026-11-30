@@ -269,6 +269,7 @@
 <script src="lesson-data.js"></script>
 <script src="game-setup.js"></script>
 <script src="game-runtime.js"></script>
+<script src="background-music.js"></script>
 </head>
 <body>
 <div id="cross">
@@ -465,10 +466,12 @@ function fadeBgm(to,ms,onDone){
   bgmFade=setInterval(()=>{i++;a.volume=Math.min(1,Math.max(0,from+d*i));if(i>=steps){clearInterval(bgmFade);if(onDone)onDone();}},30);
 }
 function startBgm(){
-  const a=ensureBgmAudio();a.volume=0;const p=a.play();if(p&&p.catch)p.catch(()=>{});fadeBgm(.6,900);
+  const a=ensureBgmAudio();a.volume=0;GameMusic.play(a);fadeBgm(.6,900);
 }
 function stopBgm(){
-  if(!bgmAudio)return;fadeBgm(0,500,()=>{try{bgmAudio.pause();}catch(e){}});
+  if(!bgmAudio)return;
+  GameMusic.cancelRetry(bgmAudio);
+  fadeBgm(0,500,()=>{try{bgmAudio.pause();}catch(e){}});
 }
 function refreshVoices(){try{voices=speechSynthesis.getVoices()||[];}catch(e){voices=[];}}
 refreshVoices();
@@ -2019,6 +2022,7 @@ document.getElementById('allPicMix').addEventListener('click',()=>setAllPic(fals
 document.getElementById('allPicOnly').addEventListener('click',()=>setAllPic(true));
 function startGame(){
   if (!GameData.ready()) return;
+  if(!playing) startBgm();
   ensureAudio();
   RoundReview.reset();
   if(window.WordAudio)WordAudio.unlock();
@@ -2028,7 +2032,7 @@ function startGame(){
     document.getElementById('modePanel').classList.add('hidden');document.getElementById('modeHint').classList.add('hidden');
     document.getElementById('banner').classList.add('hidden');
     reserve=gameMode==='hard'?60:30;
-    playing=true;survivalSeconds=0;setupFixedAmmo();setWeaponLevel(0);updateWeaponUI();updAmmo();updGrenades();startBgm();beginWave();
+    playing=true;survivalSeconds=0;setupFixedAmmo();setWeaponLevel(0);updateWeaponUI();updAmmo();updGrenades();beginWave();
   }
   paused=false;
   document.getElementById('pauseOverlay').classList.add('hidden');

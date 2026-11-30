@@ -338,11 +338,6 @@ const Audio = (() => {
     if (ctx.state === 'suspended' && !speaking) ctx.resume();
   }
 
-  function primeSpeech() {
-    // First user gesture: just make sure BGM is running if it's wanted.
-    if (bgmWanted) startBgm();
-  }
-
   // ── Speech: read the target word aloud（發音規則沿用「挖金礦」miner.html）──
   let availableVoices = [];
   function loadVoices() {
@@ -403,12 +398,12 @@ const Audio = (() => {
       const myGen = ++speechGen;
       speaking = true;
       if (ctx && ctx.state === 'running') { try { ctx.suspend(); } catch (e) {} }
-      if (bgmAudio && bgmWanted) { try { bgmAudio.pause(); } catch (e) {} }
+      if (bgmAudio && bgmWanted) GameMusic.pause(bgmAudio);
       const restore = () => {
-        if (myGen !== speechGen) return;            // 已被更新的字接手，交給它恢復
+        if (myGen !== speechGen || !speaking) return; // 已被更新的字接手，交給它恢復
         speaking = false;
         if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
-        if (bgmWanted && bgmAudio) { const p = bgmAudio.play(); if (p && p.catch) p.catch(() => {}); }
+        if (bgmWanted) startBgm();
       };
       msg.onend = restore;
       msg.onerror = restore;
@@ -468,16 +463,16 @@ const Audio = (() => {
 
   function startBgm() {
     bgmWanted = true;
+    if (speaking) return;
     const a = getBgmAudio();
     a.volume = BGM_VOLUME;
-    const playPromise = a.play();
-    if (playPromise && typeof playPromise.catch === 'function') playPromise.catch(() => {});
+    GameMusic.play(a);
   }
 
   function stopBgm() {
     bgmWanted = false;
     if (!bgmAudio) return;
-    try { bgmAudio.pause(); } catch (e) {}
+    GameMusic.pause(bgmAudio);
   }
 
   // 測試開關：true = 暫停「唸題以外」的所有聲音（合成音效 + BGM），只留 speechSynthesis。
@@ -487,7 +482,6 @@ const Audio = (() => {
 
   const api = {
     init: ensure,
-    primeSpeech,
     startBgm, stopBgm,
     speak, unlockSpeech,
     // ── Bigger, more cinematic SFX ──
@@ -531,7 +525,7 @@ const Audio = (() => {
     // 把「唸題以外」全部換成空函式：不建立/喚醒 AudioContext、不播 BGM。
     // 保留 speak（唸單字）與 stopBgm（停 BGM 用，呼叫也安全）。
     const noop = () => {};
-    ['init', 'primeSpeech', 'startBgm', 'explosion', 'bombDrop', 'wrong', 'success',
+    ['init', 'startBgm', 'explosion', 'bombDrop', 'wrong', 'success',
      'levelClear', 'missile', 'cannon', 'turretCharge', 'hit', 'cratePickup']
       .forEach(k => { api[k] = noop; });
   }
@@ -2028,7 +2022,9 @@ class Game {
 
   // ── Start ──────────────────────────────
   start(mode) {
-  if (!GameData.ready()) return;
+    if (!GameData.ready()) return;
+    Audio.startBgm();
+    Audio.unlockSpeech();
     RoundReview.reset();
     this._reshuffleRound();   // 套用題型後重洗本局單字。
     const allow = allowedBombModes();
@@ -2049,7 +2045,6 @@ class Game {
     this.phase     = 'playing';
     this.plane.reset();
     this._loadLevel();
-    Audio.startBgm();
     this._startTimer();
   }
 
@@ -2103,12 +2098,12 @@ class Game {
 
   // 結算後按「繼續」：開啟無限模式，保留分數/愛心/時間接著玩
   continueEndless() {
+    Audio.startBgm();
     this.endless = true;
     this._reshuffleRound();
     this.phase = 'playing';
     this.plane.reset();
     this._loadLevel();
-    Audio.startBgm();
     this._startTimer();
   }
 
@@ -2704,7 +2699,6 @@ function hitPauseBtn(x, y) {
 
 function handleStart(touches) {
   Audio.unlockSpeech();  // 第一次觸碰：在使用者手勢內解鎖 iOS 語音
-  Audio.primeSpeech();   // 第一次觸碰：確保背景音樂開始播放
   for (const t of touches) {
     const {clientX:x, clientY:y} = t;
     if (game.phase==='paused')  { hitPauseScreen(x,y); continue; }
@@ -2733,7 +2727,7 @@ window.addEventListener('touchcancel',releaseGameTouches,{passive:true});
 // Mouse fallback (desktop testing)
 let mDown=false;
 canvas.addEventListener('mousedown', e => {
-  mDown=true; Audio.unlockSpeech(); Audio.primeSpeech();
+  mDown=true;
   const ft={clientX:e.clientX, clientY:e.clientY, identifier:0};
   handleStart([ft]);
 });
@@ -2765,7 +2759,6 @@ const STEER_KEYS = ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA'
 window.addEventListener('keydown', e => {
   if (STEER_KEYS.includes(e.code)) e.preventDefault();
   keys[e.code] = true;
-  Audio.primeSpeech();
   if (e.code === 'Space' && !e.repeat && game.phase === 'playing') game.dropBomb();
   if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat &&
       (game.phase === 'playing' || game.phase === 'paused')) game.togglePause();
@@ -2811,7 +2804,7 @@ const _speechOverlay = (() => {
   const info=document.getElementById('bomb-game-info'); info.classList.remove('game-info-canvas'); info.hidden=false;
   menu.querySelector('.game-intro-line').append(info);
   menu.querySelector('.game-menu-return').onclick=()=>{location.href='../index.html'+location.hash;};
-  document.getElementById('bomb-start-button').onclick=()=>{Audio.unlockSpeech();if(game.phase==='menu')game.start(menuMode);};
+  document.getElementById('bomb-start-button').onclick=()=>{if(game.phase==='menu')game.start(menuMode);};
   const pause=document.createElement('button'); pause.id='bomb-pause-button'; pause.type='button'; pause.textContent='⏸'; pause.hidden=true;
   pause.onclick=()=>game.togglePause(); root.append(pause);
   const paused=document.createElement('section'); paused.id='bomb-pause'; paused.className='sg-bomb-screen'; paused.hidden=true;

@@ -252,6 +252,7 @@
 <script src="cloze-bank.js"></script>
 <script src="game-setup.js"></script>
 <script src="game-runtime.js"></script>
+<script src="background-music.js"></script>
 </head>
 <body>
 <div id="stage"><canvas id="cv"></canvas></div>
@@ -798,11 +799,12 @@ function fadeBgm(to,ms,onDone){
 }
 function startBgm(){
   const a=ensureBgmAudio(); a.volume=0;
-  const p=a.play(); if(p&&p.catch)p.catch(()=>{});
+  GameMusic.play(a);
   fadeBgm(0.7,800);
 }
 function stopBgm(){
   if(!bgmAudio)return;
+  GameMusic.cancelRetry(bgmAudio);
   fadeBgm(0,500,()=>{try{bgmAudio.pause();}catch(e){}});
 }
 
@@ -2751,10 +2753,10 @@ function startGame(m){
   if(isPhoneLandscape()){syncPhoneOrientation();return;}
   WB = selectedWordBank();
   if (!GameData.ready()) return;
+  startBgm();
   clearAnswerReview();
   unlockSpeech();   // 真實按鈕點擊：解鎖 iOS 發音
   RoundReview.reset();
-  startBgm();
   mode = m==='hard' ? 'hard' : 'simple';
   difficulty = mode==='hard' ? 'hard' : 'easy';
   try{ localStorage.setItem('sniperMode3', mode); }catch(e){}

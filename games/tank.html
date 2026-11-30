@@ -208,6 +208,7 @@
 <script src="lesson-data.js"></script>
 <script src="game-setup.js"></script>
 <script src="game-runtime.js"></script>
+<script src="background-music.js"></script>
 </head>
 <body>
 <div id="hud" class="hidden">
@@ -863,6 +864,8 @@ function resetGame(){
 }
 function startGame(){
   if (!GameData.ready()) return;
+  startBgm();
+  ensureAudio();
   const allow=allowedTankModes();
   if(!allow.includes(mode))mode=allow[0];   // 依題庫來源 clamp 模式
   resetGame();state='play';paused=false;
@@ -876,7 +879,6 @@ function startGame(){
   if(IS_TOUCH){document.getElementById('touchUI').classList.remove('hidden');refreshTouchRects();}
   if(window.WordAudio)WordAudio.unlock();
   speakWord(' ');                 // 用開始手勢解鎖 iOS 發音（英→中、英→圖回合自動唸才有聲）
-  startBgm();                     // 所有模式都由開始按鈕的真實 click 啟動背景音樂
 }
 function gameOver(reason){
   if(window.WordAudio)WordAudio.stop();
@@ -2034,13 +2036,12 @@ function fadeBgm(to,ms,onDone){       // 線性淡入/淡出音量
   },40);
 }
 function startBgm(){
-  const a=ensureBgmAudio();
-  const p=a.play();                   // 由使用者手勢觸發（開始/繼續），可正常播放
-  if(p&&p.catch)p.catch(()=>{});
+  GameMusic.play(ensureBgmAudio());
   fadeBgm(BGM_VOL,1500);
 }
 function stopBgm(){
   if(!bgmAudio)return;
+  GameMusic.cancelRetry(bgmAudio);
   fadeBgm(0,500,()=>{try{bgmAudio.pause()}catch(e){}});
 }
 
@@ -2119,7 +2120,7 @@ document.querySelectorAll('.modeBtn').forEach(b=>{
   document.getElementById('allPicMix').addEventListener('click',()=>setAllPic(false));
   document.getElementById('allPicOnly').addEventListener('click',()=>setAllPic(true));
 })();
-document.getElementById('startTankBtn').addEventListener('click',()=>{ensureAudio();startGame();});
+document.getElementById('startTankBtn').addEventListener('click',startGame);
 const floatingStickInput=document.getElementById('floatingStickInput');
 floatingStickInput.checked=floatingStick;
 floatingStickInput.addEventListener('change',()=>{

@@ -336,6 +336,7 @@
 <script src="lesson-data.js"></script>
 <script src="game-setup.js"></script>
 <script src="game-runtime.js"></script>
+<script src="background-music.js"></script>
 </head>
 <body>
 <div id="app" data-theme="city">
@@ -634,15 +635,18 @@ function fadeBgm(to,ms,onDone){
 }
 function startBgm(){
   const a=ensureBgmAudio(); a.volume=0;
-  const p=a.play(); if(p&&p.catch)p.catch(()=>{});
+  GameMusic.play(a);
   fadeBgm(0.7,800);
 }
 function stopBgm(){
   if(!bgmAudio)return;
+  GameMusic.cancelRetry(bgmAudio);
   fadeBgm(0,500,()=>{try{bgmAudio.pause();}catch(e){}});
 }
 function duckBgm(on){   // 暫停時降低音量，繼續時拉回
   if(!bgmAudio)return;
+  if(on) GameMusic.cancelRetry(bgmAudio);
+  else GameMusic.play(bgmAudio);
   fadeBgm(on?0.117:0.7,300);
 }
 
@@ -1316,6 +1320,7 @@ window.addEventListener('blur', () => { if (slideHeld) endSlideHold(); });
 /* ================= 開始 / 結束 ================= */
 function startGame(){
   if (GameOrientation.blocked() || !GameData.ready()) return;
+  startBgm();
   unlockSpeech();   // iOS：趁真實按鈕點擊解鎖語音
   RoundReview.reset();
   obstacles.forEach(o => { stopGateSpeech(o); o.el.remove(); });
@@ -1336,7 +1341,6 @@ function startGame(){
   $('startScreen').classList.add('hidden');
   $('overScreen').classList.add('hidden');
   state = 'play';
-  startBgm();
 }
 
 function gameOver(){
@@ -1417,7 +1421,8 @@ themeIdx = -1; gateNum = 0; applyTheme();
 requestAnimationFrame(loop);
 addEventListener('visibilitychange',()=>{
   if(!document.hidden)return;
-  if((state==='play'||state==='crash')&&!paused)togglePause(); else stopBgm();
+  if((state==='play'||state==='crash')&&!paused)togglePause();
+  stopBgm();
 });
 let runnerPortrait=innerHeight>=innerWidth;
 GameRuntime.onResize(()=>{

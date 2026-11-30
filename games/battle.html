@@ -284,6 +284,7 @@ body.battle-active #boss-banner > div > div { min-width:40px; }
 <script src="lesson-data.js"></script>
 <script src="game-setup.js"></script>
 <script src="game-runtime.js"></script>
+<script src="background-music.js"></script>
 </head>
 <body>
 <button id="battle-pause-btn" type="button" aria-label="暫停">⏸</button>
@@ -778,11 +779,12 @@ function fadeBgm(to,ms,onDone){
 }
 function startBgm(){
   const a=ensureBgmAudio(); a.volume=0;
-  const p=a.play(); if(p&&p.catch)p.catch(()=>{});
+  GameMusic.play(a);
   fadeBgm(0.7,800);
 }
 function stopBgm(){
   if(!bgmAudio)return;
+  GameMusic.cancelRetry(bgmAudio);
   fadeBgm(0,500,()=>{try{bgmAudio.pause();}catch(e){}});
 }
 
@@ -1304,6 +1306,7 @@ function applyEliteAbility(attacker, target, now){
 
 function startGame(){
   if (!GameData.ready()) return;
+  startBgm();
   unlockSpeech();   // iOS：趁真實按鈕點擊解鎖語音
   getAudioCtx();
   clampMode();
@@ -1315,7 +1318,7 @@ function startGame(){
     totals:{ correct:0, wrong:0, deployed:0, boss:0, maxCombo:0 },
   };
   resetQuestionQueues();
-  startStage(0);
+  startStage(0,true);
 }
 
 function applyBattleRules(){
@@ -2550,8 +2553,8 @@ document.getElementById('allpic-only').addEventListener('click',()=>setAllPic(tr
 addEventListener('visibilitychange',()=>{
   if(document.hidden && state && state.phase === 'playing') pauseGame();
   if(!bgmAudio)return;
-  if(document.hidden){ try{bgmAudio.pause();}catch(e){} }
-  else if(state&&state.phase==='playing'&&!paused){ const p=bgmAudio.play(); if(p&&p.catch)p.catch(()=>{}); }
+  if(document.hidden) GameMusic.pause(bgmAudio);
+  else if(state&&state.phase==='playing'&&!paused) GameMusic.play(bgmAudio);
 });
 
 /* 暫停後的返回確認面板：記住目前單字，返回時帶回主機 */

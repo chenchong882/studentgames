@@ -40,13 +40,13 @@
   function syncMusic() {
     const scene = game.getState().phase;
     if (!soundOn || !audioUnlocked || document.hidden || scene === 'paused' || scene === 'finished') {
-      music.pause();
-    } else if (music.paused) {
-      music.play().catch(() => {});
+      GameMusic.pause(music);
+    } else {
+      GameMusic.play(music);
     }
   }
   document.addEventListener('visibilitychange', syncMusic);
-  window.addEventListener('pagehide', () => music.pause());
+  window.addEventListener('pagehide', () => GameMusic.pause(music));
   window.addEventListener('pageshow', syncMusic);
   function tone(hz, duration, delay = 0) {
     if (!soundOn || !audio || audio.state !== 'running') return;

@@ -316,18 +316,21 @@
     return bag.splice(Math.floor(Math.random() * bag.length), 1)[0];
   }
 
+  function playMusic(src) {
+    if (music.getAttribute('src') !== src) {
+      GameMusic.pause(music);
+      music.setAttribute('src', src);
+    }
+    GameMusic.play(music);
+  }
+
   function syncAudio() {
     const audible = sound && audioUnlocked && !document.hidden && !phoneInPortrait();
     const driving = phase === 'countdown' || phase === 'race';
     if (audible && (phase === 'grid' || phase === 'matching' || driving)) {
-      const src = phase === 'grid' ? lobbyMusic : raceMusic;
-      if (music.getAttribute('src') !== src) {
-        music.pause();
-        music.setAttribute('src', src);
-      }
-      if (music.paused) music.play().catch(() => { });
+      playMusic(phase === 'grid' ? lobbyMusic : raceMusic);
     } else {
-      music.pause();
+      GameMusic.pause(music);
     }
     if (!audible || !ctx || !driving) {
       if (motor)
@@ -599,14 +602,16 @@
     if (!GameData.ready() || words.length < 3)
       return;
     questionMode = pictureMode.checked && !pictureMode.disabled ? pictureMode.value : 'text';
-    if (questionMode === 'listen-picture') listening.unlock();
+    const nextCourse = replayCourse || drawCourse();
+    raceMusic = drawRaceMusic(nextCourse.id);
     unlock();
+    if (sound) playMusic(raceMusic);
+    if (questionMode === 'listen-picture') listening.unlock();
     clearInputs();
     closeModal();
     el('tuning').hidden = true;
     el('tune').setAttribute('aria-expanded', 'false');
-    changeCourse(replayCourse || drawCourse());
-    raceMusic = drawRaceMusic(track.id);
+    changeCourse(nextCourse);
     resetRace(ClassicRivals.playerStart(track));
     deck = ClassicGates.questions(words, totalGates, questionMode);
     difficulty = document.querySelector('input[name="difficulty"][value="hard"]:checked') ? 'hard' : 'normal';
@@ -1059,7 +1064,7 @@
   });
   window.addEventListener('pagehide', () => {
     listening.stop();
-    music.pause();
+    GameMusic.pause(music);
   });
   window.addEventListener('pageshow', syncAudio);
   // Drive buttons act on Pointer Events. On iPad also cancel the native tap
