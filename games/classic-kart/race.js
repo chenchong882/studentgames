@@ -745,7 +745,7 @@
       ds += track.length;
     progress += ds;
     elapsed += dt;
-    ClassicRivals.step(rivals, track, car, progress, dt, elapsed, deck);
+    ClassicRivals.step(rivals, track, car, progress, dt, elapsed);
     const target = gateIndex < totalGates ? ClassicGates.stationFor(track, gateIndex) : Infinity;
     const remaining = target - progress;
     // Once a question is on screen, braking cannot make it flicker off during approach.
@@ -1247,7 +1247,6 @@
     const miniDisabled = !canUse || !!requested.brake || car.miniReady <= 0;
     for (const flame of flames) {
       if (flame.disabled !== miniDisabled) flame.disabled = miniDisabled;
-      flame.classList.toggle('firing', canUse && car.boostKind === 'mini');
     }
     if (!changeStock && canUse === lastCanUse) return;
     bottles.forEach(button => {

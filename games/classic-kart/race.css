@@ -999,17 +999,12 @@ body[data-phase="race"] #countdown[data-launch="boost"]:not([hidden]) + #launch-
   pointer-events: auto;
   touch-action: none;
 }
-.mini-boost:disabled { opacity: .48; cursor: default; }
+.mini-boost:disabled { opacity: .48; filter: grayscale(1); cursor: default; }
 .nitro .mini-boost:enabled,#touch .mini-boost:enabled {
   color: #a8ecff;
   border-color: #b6f0ff;
   background: radial-gradient(circle,#347fa2,#214661 75%);
   box-shadow: 0 0 8px #8de3ffd9, inset 0 0 6px #9aeaffb3;
-}
-.nitro .mini-boost.firing,#touch .mini-boost.firing {
-  color: #abefff;
-  border-color: #77bfd7;
-  opacity: .9;
 }
 .nitro .mini-boost svg,#touch .mini-boost svg {
   width: 56%;

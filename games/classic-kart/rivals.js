@@ -69,7 +69,7 @@
         ...identity,
         car, previousPose:{x:car.x, z:car.z, yaw:car.yaw}, progress:0, finishedAt:null,
         projection:track.project(car.x, car.z, 0), finishDistance:laps * track.length,
-        driver, line:startLane, thinkIn:0, driftAgainAt:0, gateIndex:0, input:{}
+        driver, line:startLane, thinkIn:0, driftAgainAt:0, input:{}
       };
     });
   }
@@ -142,8 +142,7 @@
     let speedLimit = drive.speedLimitFor(pace, car.boostKind);
     const steeringTorque = cfg.frontAxle * cfg.frontStiffness * cfg.steerHigh * Math.PI / 180;
     const yawRate = steeringTorque / (cfg.yawInertia * cfg.yawDamping);
-    // A tank can carry the kart beyond cruising speed. Look far enough ahead
-    // to brake for a hairpin even on a boosted straight.
+    // Look far enough ahead to brake for a hairpin even after a launch boost.
     const brakeHorizon = Math.max(120, car.speed ** 2 / (2 * brake) + 12);
     for (let look = 0; look <= brakeHorizon; look += 6) {
       const curvature = bends.at(p.s + look);
@@ -172,11 +171,9 @@
     input.drift = elapsed < (rival.driftUntil || 0);
     input.throttle = car.speed < speedLimit - .2 && speedLimit > 0;
     input.brake = car.speed > speedLimit + .65;
-    input.nitro = !input.brake && !car.boosting && Math.abs(bend) < .002 &&
-      car.stock > 0 && car.speed > 26 && rival.finishedAt === null;
   }
 
-  function step(rivals, track, player, playerProgress, dt, elapsed, deck = []) {
+  function step(rivals, track, player, playerProgress, dt, elapsed) {
     for (const rival of rivals) {
       const car = rival.car, before = rival.projection;
       rival.previousPose.x = car.x; rival.previousPose.z = car.z; rival.previousPose.yaw = car.yaw;
@@ -197,18 +194,8 @@
       let p = track.project(car.x, car.z, before.s);
       p = drive.constrainToTrack(car, track, p, dt);
       const distance = alongDifference(before.s, p.s, track.length);
-      const from = rival.progress;
       rival.progress += distance;
       rival.projection = p;
-      const question = deck[rival.gateIndex];
-      if (question && rival.finishedAt === null) {
-        const station = ClassicGates.stationFor(track, rival.gateIndex);
-        const lane = ClassicGates.crossingLane(track, station, from, rival.progress, before.lateral, p.lateral);
-        if (lane !== null) {
-          if (lane === question.correctLane) drive.awardQuizNitro(car);
-          rival.gateIndex++;
-        }
-      }
       if (rival.finishedAt === null && rival.progress >= rival.finishDistance && distance > 0) {
         rival.finishedAt = elapsed - dt * (rival.progress - rival.finishDistance) / distance;
       }
