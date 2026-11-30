@@ -10,7 +10,7 @@
   const needsLandscape = document.currentScript.hasAttribute('data-all-devices') || phone;
   const blocked = () => needsLandscape && portrait.matches;
   const listeners = [];
-  window.GameOrientation = { blocked, onChange: listener => listeners.push(listener) };
+  window.GameOrientation = { isPhone: phone, blocked, onChange: listener => listeners.push(listener) };
   if (!needsLandscape) return;
 
   const notice = document.createElement('dialog');
