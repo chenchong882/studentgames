@@ -332,7 +332,7 @@
         <h2>🧟 詳細玩法</h2>
         看題目找到正確單字的小屋，進屋防守 <b>10 秒</b>即可佔領。<br>
         殭屍不是答案；開槍與手榴彈只用來保護自己。<br>
-        困難模式要在同一間小屋連續守滿 10 秒，離屋就歸零。簡單與一般模式會保留每間小屋的進度，回來可以接著守。<br><br>
+        困難模式要在同一間小屋累積守滿 10 秒，離屋後進度會逐秒消退，回來可接著守。簡單與一般模式會保留每間小屋的進度。<br><br>
         👑 <b>BOSS</b>：護盾存在時先佔領正確小屋；破盾後射擊 BOSS。半血時會再次開盾。簡單需答對 3＋2 次，困難需答對 4＋3 次。<br><br>
         💻 <b>電腦</b>：WASD 移動、Shift 緊急衝刺、滑鼠瞄準、左鍵開槍、G 手榴彈、R 換彈、空白鍵跳躍。<br>
         📱 <b>手機／平板</b>：左搖桿移動，將移動手指滑到左側邊界的 ⚡ 區域即可衝刺；右側滑動瞄準，使用畫面按鈕攻擊。
@@ -1571,7 +1571,7 @@ function beginWave(){
       showObjective('👑 佔領正確小屋 4 次破盾 ・ 🏹 弓箭手 '+archers+' ・ 🐕 殭屍狗 '+dogs);
     }
   }else{
-    showObjective(gameMode==='hard'?'在正確小屋內連續守滿 10 秒，離屋就歸零':'在正確小屋內累積守滿 10 秒，離屋後可回來接著守');
+    showObjective(gameMode==='hard'?'在正確小屋內守滿 10 秒，離屋後進度會逐秒消退':'在正確小屋內累積守滿 10 秒，離屋後可回來接著守');
     if(gameMode==='hard'){
       const hazards=[],archers=hardArcherCount(wave),dogs=hardDogCount(wave);
       if(archers){spawnHardArchers(archers);hazards.push('🏹 弓箭手 '+archers);}
@@ -1628,11 +1628,15 @@ function updateCapture(dt){
   const seconds=Math.max(0,Math.ceil(questionT));
   GameRuntime.text(questionTimerEl, compactHud.matches?((h?'⏸ ':'')+seconds+' 秒'):(h?('倒數暫停（剩餘 '+seconds+' 秒）'):('剩餘 '+seconds+' 秒')));
   if(captureCooldown>0){captureCooldown-=dt;captureTextEl.style.display='block';GameRuntime.text(captureTextEl, '重新洗牌中…');captureTrackEl.style.display='none';houseWordEl.style.display='none';return;}
-  if(gameMode==='hard'&&captureHouse&&captureHouse!==h)captureHouse.captureT=0;
+  if(gameMode==='hard'){
+    for(const house of HOUSES){
+      if(house!==h&&house.captureT>0)house.captureT=Math.max(0,house.captureT-dt);
+    }
+  }
   if(h){
     if(captureHouse!==h){
       captureHouse=h;
-      showObjective(gameMode==='hard'?('在 '+h.name+' 連續守滿 10 秒，離屋就歸零'):('留在 '+h.name+' 裡防守；離開後會保留這間的進度'));
+      showObjective(gameMode==='hard'?('在 '+h.name+' 守滿 10 秒，離屋後進度會逐秒消退'):('留在 '+h.name+' 裡防守；離開後會保留這間的進度'));
     }
     h.captureT+=dt;
     const captureT=h.captureT,left=Math.max(0,CAPTURE_SECONDS-captureT);
@@ -1642,7 +1646,8 @@ function updateCapture(dt){
     captureHouse=null;
     const saved=Math.max(0,...HOUSES.map(x=>x.captureT||0));
     captureFillEl.style.width=(saved/CAPTURE_SECONDS*100)+'%';captureTrackEl.style.display=saved>0?'block':'none';
-    captureTextEl.style.display=saved>0?'block':'none';GameRuntime.text(captureTextEl, saved>0?('已保留 '+saved.toFixed(1)+' 秒'):'');houseWordEl.style.display='none';GameRuntime.text(houseWordEl, '');
+    const status=gameMode==='hard'?'佔領倒數回升中 '+(CAPTURE_SECONDS-saved).toFixed(1)+' 秒':'已保留 '+saved.toFixed(1)+' 秒';
+    captureTextEl.style.display=saved>0?'block':'none';GameRuntime.text(captureTextEl, saved>0?status:'');houseWordEl.style.display='none';GameRuntime.text(houseWordEl, '');
   }
   if(questionT<=0){captureActive=false;onQuestionTimeout();}
 }
