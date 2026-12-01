@@ -82,7 +82,7 @@
     rebuildMap();
   }
   const boostLabels = { launch: '起步衝刺', mini: '小噴', tank: '氮氣' };
-  const launchButton = el('launch-button'), driftButton = el('drift-button'), returnButton = el('return-to-grid');
+  const launchButton = el('launch-button'), driftButton = el('drift-button');
   let difficulty = 'normal', launchArmed = false, launchUsed = false;
   let car = drive.create(track.sample(0)), renderCar = { ...car }, previousPose = { x: car.x, z: car.z, yaw: car.yaw };
   let phase = 'grid', beforePause = 'grid', modalKind = '', elapsed = 0, countdown = 3;
@@ -372,7 +372,6 @@
     el('hud').hidden = onGrid || beforeGrid;
     el('recover').disabled = value !== 'race';
     el('camera-button').hidden = onGrid || beforeGrid;
-    returnButton.disabled = onGrid;
     el('pause').hidden = !['matching', 'countdown', 'race', 'paused'].includes(value);
     const showTour = onGrid && courseChoice.value === 'random';
     el('choice-map').hidden = !onGrid || showTour;
@@ -792,7 +791,6 @@
     confirmRaceAction('返回遊戲大廳', returnToHub);
   }
   el('race-confirm-cancel').onclick = () => confirmation.close();
-  returnButton.onclick = () => confirmRaceAction('返回遊戲主畫面', returnToGrid);
   el('hub').addEventListener('click', confirmHubLink);
   el('orientation-hub')?.addEventListener('click', confirmHubLink);
 

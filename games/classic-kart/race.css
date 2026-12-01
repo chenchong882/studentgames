@@ -138,24 +138,9 @@ svg {
   place-items: center;
 }
 
-.topbar button:enabled:hover,.topbar button[aria-expanded=true] {
+.topbar button:hover,.topbar button[aria-expanded=true] {
   background: #2c465b;
 }
-
-#return-to-grid {
-  width: auto;
-  min-width: 44px;
-  display: flex;
-  justify-content: center;
-  gap: 4px;
-  padding-inline: 7px;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 800;
-}
-
-#return-to-grid:disabled { opacity: .45; cursor: default; }
-#return-to-grid svg { transform: rotate(180deg); }
 
 #stage {
   position: relative;
@@ -1606,10 +1591,6 @@ body[data-phase="finished"] #modal button:focus-visible { outline-color: #983522
   footer {
     font-size: 10px;
   }
-}
-
-@media(max-width:480px) {
-  #return-to-grid span { display: none; }
 }
 
 @media(max-width:410px) {

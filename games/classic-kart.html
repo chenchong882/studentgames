@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#122b42">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23fb543e'/%3E%3Cpath d='m7 26 5-20h14l-2 10H10' stroke='%23fff8dd' stroke-width='3' fill='none'/%3E%3C/svg%3E">
   <title>單字巡迴賽｜Classic Kart Racing English</title>
-  <link rel="stylesheet" href="./classic-kart/race.css?v=race-confirm">
+  <link rel="stylesheet" href="./classic-kart/race.css?v=pause-menu">
   <link rel="stylesheet" href="./game-orientation.css">
   <script src="./game-orientation.js?v=race-confirm"></script>
   <script defer src="./classic-kart/vendor/three.r160.min.js"></script>
@@ -25,7 +25,7 @@
   <script defer src="./word-audio.js?v=multitouch-replay"></script>
   <script defer src="./background-music.js"></script>
   <script defer src="./classic-kart/listening.js"></script>
-  <script defer src="./classic-kart/race.js?v=race-confirm"></script>
+  <script defer src="./classic-kart/race.js?v=pause-menu"></script>
 </head>
 <body data-phase="grid">
   <audio id="race-music" src="../assets/music/Online Game Lobby Theme.mp3" preload="none" loop></audio>
@@ -79,7 +79,6 @@
       <button id="camera-button" title="切換鏡頭（C）" aria-label="切換鏡頭" hidden><svg><use href="#camera-icon"/></svg></button>
       <button id="tune" title="即時調校（T）" aria-label="即時調校" aria-expanded="false"><svg><use href="#tune-icon"/></svg></button>
       <button id="help" title="操作說明" aria-label="操作說明"><svg><use href="#help-icon"/></svg></button>
-      <button id="return-to-grid" type="button" title="返回遊戲主畫面" aria-label="返回遊戲主畫面" disabled><svg aria-hidden="true"><use href="#arrow"/></svg><span>返回遊戲主畫面</span></button>
       <button id="pause" title="暫停（Esc）" aria-label="暫停" hidden><svg><use href="#pause-icon"/></svg></button>
     </nav>
   </header>
