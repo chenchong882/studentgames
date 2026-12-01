@@ -1,8 +1,5 @@
 (() => {
   'use strict';
-  if (navigator.standalone === true && navigator.maxTouchPoints > 0 && window.GameOrientation?.isPhone === false)
-    document.body.classList.add('ipad-web-app');
-
   const el = id => document.getElementById(id);
   const showFailure = message => { el('fault').textContent = message; el('fault').hidden = false; };
   if (![window.THREE, window.ClassicCourses, window.ClassicLandscapes, window.ClassicExtraWorlds,
