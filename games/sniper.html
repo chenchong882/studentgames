@@ -350,7 +350,7 @@
   </div>
   <div id="mode-hint"></div>
   <button class="btn mobile-start-cta" id="start-sniper-btn">開始遊戲</button>
-  <button class="btn pick-btn game-menu-return" type="button" onclick="location.href='../index.html'+location.hash">← 返回遊戲選單</button>
+  <button class="btn pick-btn game-menu-return" type="button" onclick="GameMusic.leave('../index.html'+location.hash)">← 返回遊戲選單</button>
 </div>
 
 <!-- 軍火商商店 -->
@@ -2996,7 +2996,7 @@ document.getElementById('pause-menu-btn').addEventListener('click', () => window
   function close(){layer.style.display='none';}
   function open(){layer.style.display='flex';cancel.focus();}
   cancel.addEventListener('click',close);
-  layer.querySelector('#game-exit-ok').addEventListener('click',()=>{location.href='../index.html'+(LESSON_RAW?'#lessonData='+encodeURIComponent(LESSON_RAW):'');});
+  layer.querySelector('#game-exit-ok').addEventListener('click',()=>{GameMusic.leave('../index.html'+(LESSON_RAW?'#lessonData='+encodeURIComponent(LESSON_RAW):''));});
   layer.addEventListener('click',e=>{e.stopPropagation();if(e.target===layer)close();});
   layer.addEventListener('pointerdown',e=>e.stopPropagation());
   addEventListener('keydown',e=>{if(layer.style.display==='flex'&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}},true);

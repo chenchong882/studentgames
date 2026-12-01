@@ -257,6 +257,7 @@
   let raceMusic = lobbyMusic;
   music.volume = musicLevel;
   let ctx = null, motor = null, musicGain = null, audioUnlocked = false, questionDucked = false;
+  let leaving = false;
   const listening = ClassicKartListening.create({ getContext: () => ctx, setDucked: setQuestionDucked });
 
   function setQuestionDucked(active) {
@@ -270,6 +271,7 @@
   }
 
   function unlock() {
+    if (leaving) return;
     audioUnlocked = true;
     try {
       const Audio = window.AudioContext || window.webkitAudioContext;
@@ -305,6 +307,7 @@
   }
 
   function playMusic(src) {
+    if (leaving) return;
     if (music.getAttribute('src') !== src) {
       GameMusic.pause(music);
       music.setAttribute('src', src);
@@ -313,7 +316,7 @@
   }
 
   function syncAudio() {
-    const audible = audioUnlocked && !document.hidden && !phoneInPortrait();
+    const audible = audioUnlocked && !leaving && !document.hidden && !phoneInPortrait();
     const driving = phase === 'countdown' || phase === 'race';
     if (audible && (phase === 'grid' || phase === 'matching' || driving)) {
       playMusic(phase === 'grid' ? lobbyMusic : raceMusic);
@@ -332,8 +335,18 @@
     }
   }
 
+  function stopPageAudio() {
+    if (leaving) return;
+    leaving = true;
+    audioUnlocked = false;
+    listening.stop();
+    motor?.stop();
+    motor = null;
+    if (ctx && ctx.state !== 'closed') ctx.suspend().catch(() => { });
+  }
+
   function beep(hz, duration, delay = 0) {
-    if (!ctx || ctx.state !== 'running')
+    if (leaving || !ctx || ctx.state !== 'running')
       return;
     const osc = ctx.createOscillator(), volume = ctx.createGain(), t = ctx.currentTime + delay;
     osc.type = 'triangle';
@@ -347,11 +360,12 @@
     osc.start(t);
     osc.stop(t + duration + .01);
   }
-  document.addEventListener('click', () => {
-    if (phase !== 'grid' || audioUnlocked) return;
+  document.addEventListener('click', event => {
+    if (phase !== 'grid' || audioUnlocked || leaving ||
+      event.target.closest?.('#hub, #grid-hub, #orientation-hub, #race-confirm')) return;
     unlock();
     syncAudio();
-  }, { once: true });
+  });
 
   function syncLaunchButton() {
     const available = phase === 'race' && goTime > 0 && !launchUsed;
@@ -507,7 +521,8 @@
   }
 
   function returnToHub() {
-    location.href = el('hub').href;
+    stopPageAudio();
+    GameMusic.leave(el('hub').href);
   }
 
   courseChoice.addEventListener('change', () => {
@@ -1078,10 +1093,14 @@
     syncAudio();
   });
   window.addEventListener('pagehide', () => {
-    listening.stop();
+    stopPageAudio();
     GameMusic.pause(music);
+    away();
   });
-  window.addEventListener('pageshow', syncAudio);
+  window.addEventListener('pageshow', () => {
+    leaving = false;
+    syncAudio();
+  });
   // Drive buttons act on Pointer Events. On iPad also cancel the native tap
   // that follows them, while leaving click-based HUD buttons and sheets usable.
   function preventDriveGesture(e) {

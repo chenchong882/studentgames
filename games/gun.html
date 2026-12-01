@@ -367,7 +367,7 @@
   <p class="go" id="goText">開始會解鎖音效與英文發音</p>
   <details id="gun-advanced" class="sg-advanced"><summary>進階設定</summary><label><input id="gun-listening" type="checkbox">文字題只聽發音，不顯示中文提示</label></details>
   <button class="actionBtn mobile-start-cta" id="startBtn" type="button">▶ 開始守城</button>
-  <button class="actionBtn secondary game-menu-return" type="button" onclick="location.href='../index.html'+location.hash">← 返回遊戲選單</button>
+  <button class="actionBtn secondary game-menu-return" type="button" onclick="GameMusic.leave('../index.html'+location.hash)">← 返回遊戲選單</button>
 </div>
 <div id="pauseOverlay" class="hidden">
   <h1>⏸ 暫停</h1>
@@ -2423,7 +2423,7 @@ refreshModeUI();setWeaponLevel(0);updateWeaponUI();updateStreakUI();updAmmo();up
   function close(){layer.style.display='none';}
   function open(){layer.style.display='flex';cancel.focus();}
   cancel.addEventListener('click',close);
-  layer.querySelector('#game-exit-ok').addEventListener('click',()=>{location.href='../index.html'+(LESSON_RAW?'#lessonData='+encodeURIComponent(LESSON_RAW):'');});
+  layer.querySelector('#game-exit-ok').addEventListener('click',()=>{GameMusic.leave('../index.html'+(LESSON_RAW?'#lessonData='+encodeURIComponent(LESSON_RAW):''));});
   layer.addEventListener('click',e=>{e.stopPropagation();if(e.target===layer)close();});
   layer.addEventListener('pointerdown',e=>e.stopPropagation());
   addEventListener('keydown',e=>{if(layer.style.display==='flex'&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}},true);

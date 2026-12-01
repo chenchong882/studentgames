@@ -2803,7 +2803,7 @@ const _speechOverlay = (() => {
   root.append(menu);
   const info=document.getElementById('bomb-game-info'); info.classList.remove('game-info-canvas'); info.hidden=false;
   menu.querySelector('.game-intro-line').append(info);
-  menu.querySelector('.game-menu-return').onclick=()=>{location.href='../index.html'+location.hash;};
+  menu.querySelector('.game-menu-return').onclick=()=>{GameMusic.leave('../index.html'+location.hash);};
   document.getElementById('bomb-start-button').onclick=()=>{if(game.phase==='menu')game.start(menuMode);};
   const pause=document.createElement('button'); pause.id='bomb-pause-button'; pause.type='button'; pause.textContent='⏸'; pause.hidden=true;
   pause.onclick=()=>game.togglePause(); root.append(pause);
@@ -2881,7 +2881,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden)pauseOnFoc
   function close(){layer.style.display='none';}
   function open(){layer.style.display='flex';cancel.focus();}
   cancel.addEventListener('click',close);
-  layer.querySelector('#game-exit-ok').addEventListener('click',()=>{location.href='../index.html'+(LESSON_RAW?'#lessonData='+encodeURIComponent(LESSON_RAW):'');});
+  layer.querySelector('#game-exit-ok').addEventListener('click',()=>{GameMusic.leave('../index.html'+(LESSON_RAW?'#lessonData='+encodeURIComponent(LESSON_RAW):''));});
   layer.addEventListener('click',e=>{e.stopPropagation();if(e.target===layer)close();});
   layer.addEventListener('pointerdown',e=>e.stopPropagation());
   addEventListener('keydown',e=>{if(layer.style.display==='flex'&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}},true);

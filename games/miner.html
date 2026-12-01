@@ -728,7 +728,7 @@
                         <div class="ss-mode-hint" id="ss-mode-hint"></div>
                     </div>
                     <button class="mobile-start-cta" id="miner-start-btn" type="button">▶ 開始遊戲</button>
-                    <button class="mBtn sec game-menu-return" type="button" onclick="location.href='../index.html'+location.hash">← 返回遊戲選單</button>
+                    <button class="mBtn sec game-menu-return" type="button" onclick="GameMusic.leave('../index.html'+location.hash)">← 返回遊戲選單</button>
                 </div>
             </div>
         </section>
@@ -3076,7 +3076,7 @@
       function close(){layer.style.display='none';}
       function open(){layer.style.display='flex';cancel.focus();}
       cancel.addEventListener('click',close);
-      layer.querySelector('#game-exit-ok').addEventListener('click',()=>{location.href='../index.html'+(LESSON_RAW?'#lessonData='+encodeURIComponent(LESSON_RAW):'');});
+      layer.querySelector('#game-exit-ok').addEventListener('click',()=>{GameMusic.leave('../index.html'+(LESSON_RAW?'#lessonData='+encodeURIComponent(LESSON_RAW):''));});
       layer.addEventListener('click',e=>{e.stopPropagation();if(e.target===layer)close();});
       layer.addEventListener('pointerdown',e=>e.stopPropagation());
       addEventListener('keydown',e=>{if(layer.style.display==='flex'&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}},true);

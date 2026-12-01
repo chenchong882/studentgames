@@ -440,7 +440,7 @@
     </div>
     <details id="ship-advanced" class="sg-advanced" hidden><summary>進階設定</summary><label><input id="ship-sentences" type="checkbox">混合練習的文字回合加入句子題</label><p class="sg-note" id="ship-sentence-note"></p></details>
     <button class="mobile-start-cta" id="start-ship-btn" type="button">以困難模式開始</button>
-    <button class="game-menu-return" type="button" onclick="location.href='../index.html'+location.hash" style="background:rgba(255,255,255,.16); color:#fff; font-size:clamp(15px,3.6vw,20px); padding:10px 32px;">← 返回遊戲選單</button>
+    <button class="game-menu-return" type="button" onclick="GameMusic.leave('../index.html'+location.hash)" style="background:rgba(255,255,255,.16); color:#fff; font-size:clamp(15px,3.6vw,20px); padding:10px 32px;">← 返回遊戲選單</button>
     <div class="sub" id="mode-hint" style="font-size:clamp(12px,2.8vw,15px);"></div>
   </div>
 
@@ -2530,7 +2530,7 @@ GameOrientation.onChange(blocked => { if (blocked && game.state === 'playing') t
   function close(){layer.style.display='none';}
   function open(){layer.style.display='flex';cancel.focus();}
   cancel.addEventListener('click',close);
-  layer.querySelector('#game-exit-ok').addEventListener('click',()=>{location.href='../index.html'+(LESSON_RAW?'#lessonData='+encodeURIComponent(LESSON_RAW):'');});
+  layer.querySelector('#game-exit-ok').addEventListener('click',()=>GameMusic.leave('../index.html'+(LESSON_RAW?'#lessonData='+encodeURIComponent(LESSON_RAW):'')));
   layer.addEventListener('click',e=>{e.stopPropagation();if(e.target===layer)close();});
   layer.addEventListener('pointerdown',e=>e.stopPropagation());
   addEventListener('keydown',e=>{if(layer.style.display==='flex'&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}},true);

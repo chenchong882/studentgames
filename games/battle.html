@@ -333,7 +333,7 @@ body.battle-active #boss-banner > div > div { min-width:40px; }
     </div>
     <details id="battle-advanced" class="sg-advanced"><summary>進階設定</summary><label><input type="checkbox" id="battle-grammar">加入文法與填空練習（含 BOSS）</label><p class="sg-note" id="battle-grammar-note">選圖片題時不加入文法與填空。</p></details>
     <button class="primary-btn mobile-start-cta" id="start-battle-btn" onclick="startGame()">開始戰鬥</button>
-    <button class="secondary-btn game-menu-return" type="button" onclick="location.href='../index.html'+location.hash">← 返回遊戲選單</button>
+    <button class="secondary-btn game-menu-return" type="button" onclick="GameMusic.leave('../index.html'+location.hash)">← 返回遊戲選單</button>
   </section>
 
   <section id="game-screen">
@@ -2571,7 +2571,7 @@ addEventListener('visibilitychange',()=>{
   function close(){layer.style.display='none';}
   function open(){layer.style.display='flex';cancel.focus();}
   cancel.addEventListener('click',close);
-  layer.querySelector('#game-exit-ok').addEventListener('click',()=>{location.href='../index.html'+(LESSON_RAW?'#lessonData='+encodeURIComponent(LESSON_RAW):'');});
+  layer.querySelector('#game-exit-ok').addEventListener('click',()=>{GameMusic.leave('../index.html'+(LESSON_RAW?'#lessonData='+encodeURIComponent(LESSON_RAW):''));});
   layer.addEventListener('click',e=>{e.stopPropagation();if(e.target===layer)close();});
   layer.addEventListener('pointerdown',e=>e.stopPropagation());
   addEventListener('keydown',e=>{if(layer.style.display==='flex'&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}},true);

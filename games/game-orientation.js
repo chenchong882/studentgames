@@ -57,6 +57,12 @@
   }
 
   hub.addEventListener('click', updateHub);
+  notice.addEventListener('click', event => {
+    if (event.defaultPrevented || !hub.contains(event.target) ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !window.GameMusic) return;
+    event.preventDefault();
+    GameMusic.leave(hub.href);
+  });
   notice.addEventListener('cancel', event => event.preventDefault());
   for (const type of ['mousedown', 'pointerdown', 'touchstart', 'touchmove', 'touchend', 'click']) {
     notice.addEventListener(type, event => event.stopPropagation());

@@ -278,7 +278,7 @@
     <label class="advancedOption"><input id="floatingStickInput" type="checkbox"><span><b>浮動方向鍵</b><small>開啟後，方向鍵會移到左半邊手指按下的位置。</small></span></label>
   </details>
   <button class="go mobile-start-cta" id="startTankBtn" type="button">開始遊戲</button>
-  <button class="uiBtn game-menu-return" type="button" onclick="location.href='../index.html'+location.hash">← 返回遊戲選單</button>
+  <button class="uiBtn game-menu-return" type="button" onclick="GameMusic.leave('../index.html'+location.hash)">← 返回遊戲選單</button>
 </div>
 <div id="pauseOverlay" class="hidden">
   <div id="pauseCard">
@@ -2379,7 +2379,7 @@ window.addEventListener('message',e=>{
   function close(){layer.style.display='none';}
   function open(){layer.style.display='flex';cancel.focus();}
   cancel.addEventListener('click',close);
-  layer.querySelector('#game-exit-ok').addEventListener('click',()=>{location.href='../index.html'+(LESSON_RAW?'#lessonData='+encodeURIComponent(LESSON_RAW):'');});
+  layer.querySelector('#game-exit-ok').addEventListener('click',()=>{GameMusic.leave('../index.html'+(LESSON_RAW?'#lessonData='+encodeURIComponent(LESSON_RAW):''));});
   layer.addEventListener('click',e=>{e.stopPropagation();if(e.target===layer)close();});
   layer.addEventListener('pointerdown',e=>e.stopPropagation());
   addEventListener('keydown',e=>{if(layer.style.display==='flex'&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}},true);
