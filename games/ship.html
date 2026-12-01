@@ -83,6 +83,14 @@
     border-color: rgba(120,210,255,.8);
     background: rgba(16,46,72,.66);
   }
+  #sky-chips .sky-replay {
+    min-height: 44px;
+    font-family: inherit;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+  #sky-chips .sky-replay:active { background: rgba(51,87,133,.9); }
   @keyframes floatY { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
   @keyframes driftX { 0%,100% { letter-spacing: .12em } 50% { letter-spacing: .2em } }
 
@@ -398,7 +406,7 @@
         <summary aria-label="查看詳細玩法">!</summary>
         <div class="game-info-panel">
           <h2>🌊 詳細玩法</h2>
-          🖱️ <b>滑鼠移動準星</b>，左鍵或空白鍵發射；手機單指拖曳瞄準，另一指可按「發射」鈕開火。<br>
+          🖱️ <b>滑鼠移動準星</b>，點一下左鍵或按空白鍵發射；手機單指拖曳瞄準，另一指可按「發射」鈕開火。<br>
           🔢 字卡和船上<b>相同編號</b>是一組，也可以直接瞄準字卡發射；配對線的顏色只用來認船。<br>
           🚀 每回合基本配給 <b>5 發</b>。打中正確字卡得原分，直接打中正確船身得 <b>2 倍分數</b>。<br>
           🎯 越遠分數越高，連續命中可提高連擊倍率。<br>
@@ -611,11 +619,24 @@ function renderSkyChips(title, chips, special) {
   const box = $("sky-chips");
   box.innerHTML = "";
   chips.forEach(c => {
-    const el = document.createElement("span");
+    const audioWord = c?.audioWord;
+    const el = document.createElement(audioWord ? "button" : "span");
     const text = (c && typeof c === "object") ? c.text : c;
     const cls = (c && typeof c === "object" && c.cls) ? c.cls : (special ? "special" : "");
     el.className = ("bigchip " + cls).trim();
     el.textContent = text;
+    if (audioWord) {
+      el.type = "button";
+      el.classList.add("sky-replay");
+      el.title = "重聽發音";
+      const replay = () => {
+        if (game.state === "playing" && !game.roundEnding && !game.boss?.waveEnding && !game.boss?.landed) {
+          speakWord(audioWord);
+        }
+      };
+      if (window.WordAudio) WordAudio.bindReplay(el, replay);
+      else el.addEventListener("click", replay);
+    }
     box.appendChild(el);
   });
 }
@@ -879,7 +900,7 @@ function updateQuestionUI() {
   } else if (game.qType === "en2pic") {
     // 圖片題：題目顯示英文＋自動發音（發音失效時看字仍可作答），船身掛 emoji
     title = "聽發音，擊沉掛著正確圖片的船";
-    chips = [`🔊 ${t.word.word}`];
+    chips = [{ text: `🔊 ${t.word.word}`, audioWord: t.word.word }];
     speakWord(t.word.word);
     const questionType = game.qType;
     afterGameTime(() => {
@@ -887,7 +908,7 @@ function updateQuestionUI() {
     }, 3000);
   } else if (game.qType === "en2cn") {
     title = "擊沉「中文意思」正確的船";
-    chips = [`🔊 ${t.word.word}（${t.word.pos}）`];
+    chips = [{ text: `🔊 ${t.word.word}（${t.word.pos}）`, audioWord: t.word.word }];
     speakWord(t.word.word);
     const questionType = game.qType;
     afterGameTime(() => {
@@ -1542,10 +1563,13 @@ function spawnBossWave() {
   }
   assignShipMarkers(ships);
   game.ships = ships;
-  renderSkyChips(game.qType === "en2pic" ? "聽發音，擊落掛著正確圖片的護衛艦" : "擊落符合意思的護衛艦", [
-    game.qType === "en2pic" ? `🔊 ${targetWord.word}` : `📖 意思：${targetWord.meaning}（${targetWord.pos}）`,
-    { text: "🛡️ 魔王本體打不壞", cls: "special" },
-  ], false);
+  const picture = game.qType === "en2pic";
+  const chips = picture ? [] : [`📖 意思：${targetWord.meaning}（${targetWord.pos}）`];
+  chips.push(
+    { text: picture ? `🔊 ${targetWord.word}` : "🔊 重聽發音", audioWord: targetWord.word },
+    { text: "🛡️ 魔王本體打不壞", cls: "special" }
+  );
+  renderSkyChips(picture ? "聽發音，擊落掛著正確圖片的護衛艦" : "擊落符合意思的護衛艦", chips, false);
   speakWord(targetWord.word);
   afterGameTime(() => {
     if (game.state === "playing" && game.boss === b && b.clue === targetWord && !game.roundEnding && !(window.WordAudio && WordAudio.isPlaying())) speakWord(targetWord.word);
@@ -1813,22 +1837,39 @@ canvas.addEventListener("touchend", e => {
   for (const t of e.changedTouches) if (t.identifier === dragId) dragId = null;
 }, { passive: false });
 
-// 桌面操作：準星直接跟著滑鼠游標（絕對定位，不用按住）、左鍵或空白鍵發射
+// 桌面操作：準星跟著滑鼠游標，左鍵短按或空白鍵發射。
+const MOUSE_DRAG_THRESHOLD = 8;
+let mouseShotStart = null;
+canvas.addEventListener("mousedown", e => {
+  if (e.button === 0 && game.state === "playing") mouseShotStart = { x: e.clientX, y: e.clientY };
+});
 window.addEventListener("mousemove", e => {
+  const overUI = e.target !== canvas;
+  if (mouseShotStart && (!(e.buttons & 1) || overUI ||
+      Math.hypot(e.clientX - mouseShotStart.x, e.clientY - mouseShotStart.y) > MOUSE_DRAG_THRESHOLD)) {
+    mouseShotStart = null;
+  }
   if (game.state !== "playing") return;
-  const overUI = e.target !== canvas;     // 滑鼠在按鈕等 UI 上時不要移動準星
   if (!overUI) {
     game.aimX = clamp(e.clientX, 0, W);
     game.aimY = clamp(e.clientY, 0, H);
   }
 });
-canvas.addEventListener("mousedown", e => {
-  if (e.button === 0) fire();             // 左鍵發射
+window.addEventListener("mouseup", e => {
+  if (e.button !== 0) return;
+  const start = mouseShotStart;
+  mouseShotStart = null;
+  if (!start || game.state !== "playing" || e.target !== canvas ||
+      Math.hypot(e.clientX - start.x, e.clientY - start.y) > MOUSE_DRAG_THRESHOLD) return;
+  game.aimX = clamp(e.clientX, 0, W);
+  game.aimY = clamp(e.clientY, 0, H);
+  fire();
 });
+window.addEventListener("blur", () => { mouseShotStart = null; });
 window.addEventListener("keydown", e => {
   if (game.state === "win") return;
   if (e.code === "Escape" || e.code === "KeyP") { e.preventDefault(); togglePause(); }
-  if (e.code === "Space") { e.preventDefault(); fire(); }
+  if (e.code === "Space" && !e.target.closest?.(".sky-replay")) { e.preventDefault(); fire(); }
 });
 
 function moveAim(dx, dy) {
