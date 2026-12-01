@@ -138,13 +138,24 @@ svg {
   place-items: center;
 }
 
-.topbar button:hover,.topbar button[aria-expanded=true] {
+.topbar button:enabled:hover,.topbar button[aria-expanded=true] {
   background: #2c465b;
 }
 
-.topbar button[aria-pressed=false] {
-  color: #adbcc6;
+#return-to-grid {
+  width: auto;
+  min-width: 44px;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding-inline: 7px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 800;
 }
+
+#return-to-grid:disabled { opacity: .45; cursor: default; }
+#return-to-grid svg { transform: rotate(180deg); }
 
 #stage {
   position: relative;
@@ -1139,6 +1150,20 @@ body[data-phase="finished"] #modal button:focus-visible { outline-color: #983522
   overflow: auto;
 }
 
+#race-confirm {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(465px,calc(100% - 24px));
+  height: fit-content;
+}
+
+#race-confirm:not([open]) { display: none; }
+#race-confirm::backdrop { background: #12283fa8; }
+#race-confirm .primary { background: #a63227; box-shadow: 0 4px 0 #75241d; }
+#race-confirm .primary:hover { background: #8f2b22; }
+#race-confirm button:focus-visible { outline-color: #983522; }
+
 #dialog-close {
   position: absolute;
   top: 4px;
@@ -1286,7 +1311,7 @@ body[data-phase="finished"] #modal button:focus-visible { outline-color: #983522
   font-size: 13px;
 }
 
-#dialog-actions {
+.dialog-actions {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
@@ -1581,6 +1606,10 @@ body[data-phase="finished"] #modal button:focus-visible { outline-color: #983522
   footer {
     font-size: 10px;
   }
+}
+
+@media(max-width:480px) {
+  #return-to-grid span { display: none; }
 }
 
 @media(max-width:410px) {

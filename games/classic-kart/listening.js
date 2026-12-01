@@ -119,8 +119,7 @@
       }
     }
 
-    return { unlock, play, stop,
-      needsExclusiveAudio: () => ios && active !== null && !active.recording };
+    return { unlock, play, stop };
   }
 
   window.ClassicKartListening = { create };

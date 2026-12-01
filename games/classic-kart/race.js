@@ -82,7 +82,7 @@
     rebuildMap();
   }
   const boostLabels = { launch: '起步衝刺', mini: '小噴', tank: '氮氣' };
-  const launchButton = el('launch-button'), driftButton = el('drift-button');
+  const launchButton = el('launch-button'), driftButton = el('drift-button'), returnButton = el('return-to-grid');
   let difficulty = 'normal', launchArmed = false, launchUsed = false;
   let car = drive.create(track.sample(0)), renderCar = { ...car }, previousPose = { x: car.x, z: car.z, yaw: car.yaw };
   let phase = 'grid', beforePause = 'grid', modalKind = '', elapsed = 0, countdown = 3;
@@ -256,18 +256,8 @@
   const remainingSongs = new Map();
   let raceMusic = lobbyMusic;
   music.volume = musicLevel;
-  let ctx = null, motor = null, musicGain = null, sound = true, audioUnlocked = false, questionDucked = false;
+  let ctx = null, motor = null, musicGain = null, audioUnlocked = false, questionDucked = false;
   const listening = ClassicKartListening.create({ getContext: () => ctx, setDucked: setQuestionDucked });
-  try {
-    sound = localStorage.getItem('classic-kart-sound') !== 'off';
-  }
-  catch (_) { }
-
-  function audioLabel() {
-    el('audio').setAttribute('aria-label', sound ? '關閉音樂與音效' : '開啟音樂與音效');
-    el('audio').setAttribute('aria-pressed', String(sound));
-    el('audio').querySelector('use').setAttribute('href', sound ? '#sound' : '#mute');
-  }
 
   function setQuestionDucked(active) {
     questionDucked = active;
@@ -280,8 +270,6 @@
   }
 
   function unlock() {
-    if (!sound)
-      return;
     audioUnlocked = true;
     try {
       const Audio = window.AudioContext || window.webkitAudioContext;
@@ -325,7 +313,7 @@
   }
 
   function syncAudio() {
-    const audible = sound && audioUnlocked && !document.hidden && !phoneInPortrait();
+    const audible = audioUnlocked && !document.hidden && !phoneInPortrait();
     const driving = phase === 'countdown' || phase === 'race';
     if (audible && (phase === 'grid' || phase === 'matching' || driving)) {
       playMusic(phase === 'grid' ? lobbyMusic : raceMusic);
@@ -345,7 +333,7 @@
   }
 
   function beep(hz, duration, delay = 0) {
-    if (!sound || !ctx || ctx.state !== 'running')
+    if (!ctx || ctx.state !== 'running')
       return;
     const osc = ctx.createOscillator(), volume = ctx.createGain(), t = ctx.currentTime + delay;
     osc.type = 'triangle';
@@ -359,22 +347,11 @@
     osc.start(t);
     osc.stop(t + duration + .01);
   }
-  document.querySelector('.race-difficulty').addEventListener('click', () => {
+  document.addEventListener('click', () => {
+    if (phase !== 'grid' || audioUnlocked) return;
     unlock();
     syncAudio();
-  });
-  el('audio').onclick = () => {
-    const restartWord = !sound && listening.needsExclusiveAudio();
-    if (restartWord) listening.stop();
-    sound = !sound;
-    audioLabel();
-    unlock();
-    syncAudio();
-    if (restartWord) playQuestion();
-    try { localStorage.setItem('classic-kart-sound', sound ? 'on' : 'off'); }
-    catch (_) { }
-  };
-  audioLabel();
+  }, { once: true });
 
   function syncLaunchButton() {
     const available = phase === 'race' && goTime > 0 && !launchUsed;
@@ -395,6 +372,7 @@
     el('hud').hidden = onGrid || beforeGrid;
     el('recover').disabled = value !== 'race';
     el('camera-button').hidden = onGrid || beforeGrid;
+    returnButton.disabled = onGrid;
     el('pause').hidden = !['matching', 'countdown', 'race', 'paused'].includes(value);
     const showTour = onGrid && courseChoice.value === 'random';
     el('choice-map').hidden = !onGrid || showTour;
@@ -605,7 +583,7 @@
     const nextCourse = replayCourse || drawCourse();
     raceMusic = drawRaceMusic(nextCourse.id);
     unlock();
-    if (sound) playMusic(raceMusic);
+    playMusic(raceMusic);
     if (questionMode === 'listen-picture') listening.unlock();
     clearInputs();
     closeModal();
@@ -781,8 +759,42 @@
 
   function hideTuning() { el('tuning').hidden = true; el('tune').setAttribute('aria-expanded', 'false'); }
   const action = (label, handler, main = false) => { const b = document.createElement('button'); b.className = main ? 'primary' : 'secondary'; b.textContent = label; b.onclick = handler; el('dialog-actions').appendChild(b); return b; };
-  const modal = el('modal'), modalClose = el('dialog-close');
+  const modal = el('modal'), modalClose = el('dialog-close'), confirmation = el('race-confirm');
   let focusBack;
+
+  function confirmRaceAction(label, onConfirm) {
+    if (confirmation.open) return;
+    if (['matching', 'countdown', 'race'].includes(phase)) pauseRace();
+    const title = label + '？';
+    const message = phase === 'paused' ? '本場比賽的進度將清除。' :
+      phase === 'finished' ? '目前的完賽成績將關閉。' : '';
+    if (typeof confirmation.showModal !== 'function') {
+      if (window.confirm(message ? title + '\n\n' + message : title)) onConfirm();
+      return;
+    }
+    el('race-confirm-title').textContent = title;
+    const description = el('race-confirm-message');
+    description.textContent = message;
+    description.hidden = !message;
+    el('race-confirm-accept').onclick = () => {
+      confirmation.close();
+      onConfirm();
+    };
+    confirmation.showModal();
+  }
+
+  function confirmableAction(label, handler, main = false) {
+    return action(label, () => confirmRaceAction(label, handler), main);
+  }
+
+  function confirmHubLink(event) {
+    event.preventDefault();
+    confirmRaceAction('返回遊戲大廳', returnToHub);
+  }
+  el('race-confirm-cancel').onclick = () => confirmation.close();
+  returnButton.onclick = () => confirmRaceAction('返回遊戲主畫面', returnToGrid);
+  el('hub').addEventListener('click', confirmHubLink);
+  el('orientation-hub')?.addEventListener('click', confirmHubLink);
 
   function openModal(kind, title, onDismiss) {
     if (modal.hidden)
@@ -833,9 +845,9 @@
       return;
     openModal('pause', '比賽暫停');
     const a = action('繼續比賽', resume, true);
-    action('重新開始', () => begin(track));
-    action('返回主畫面', returnToGrid);
-    action('返回遊戲大廳', returnToHub);
+    confirmableAction('重新開始', () => begin(track));
+    confirmableAction('返回主畫面', returnToGrid);
+    confirmableAction('返回遊戲大廳', returnToHub);
     a.focus();
   }
 
@@ -895,9 +907,9 @@
   function showRaceResult(place) {
     openModal('result', '第 ' + place + ' 名衝線！');
     showRaceStats();
-    action(courseChoice.value === 'random' ? '下一場隨機賽' : '重新開始', () => begin(), true).focus();
-    action('更換比賽設定', returnToGrid);
-    action('返回遊戲大廳', returnToHub);
+    confirmableAction(courseChoice.value === 'random' ? '下一場隨機賽' : '重新開始', () => begin(), true).focus();
+    confirmableAction('更換比賽設定', returnToGrid);
+    confirmableAction('返回遊戲大廳', returnToHub);
   }
 
   function showRaceReview(misses, backToResult) {
@@ -983,7 +995,7 @@
   }
   el('defaults').onclick = () => ranges.forEach(f => f());
   document.addEventListener('focusin', e => {
-    if (phase === 'finished' && !phoneInPortrait() && !modal.hidden && !modal.contains(e.target))
+    if (phase === 'finished' && !confirmation.open && !phoneInPortrait() && !modal.hidden && !modal.contains(e.target))
       el('dialog-actions').querySelector('.primary')?.focus();
   });
   modal.addEventListener('keydown', e => {
@@ -1001,7 +1013,7 @@
     }
   });
   window.addEventListener('keydown', e => {
-    if (phoneInPortrait()) return;
+    if (confirmation.open || phoneInPortrait()) return;
     if (e.code === 'Escape') {
       e.preventDefault();
       if (e.repeat)
@@ -1054,7 +1066,10 @@
   }
 
   GameOrientation.onChange(blocked => {
-    if (blocked) away();
+    if (blocked) {
+      if (confirmation.open) confirmation.close();
+      away();
+    }
     syncAudio();
   });
   window.addEventListener('blur', away);

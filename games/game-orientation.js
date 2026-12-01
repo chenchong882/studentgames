@@ -64,6 +64,7 @@
   // Window-level game shortcuts also receive events from a native dialog unless stopped.
   window.addEventListener('keydown', event => {
     if (!notice.hasAttribute('open')) return;
+    if (nativeDialog && event.target.closest?.('dialog[open]:not(#orientation-notice)')) return;
     event.stopImmediatePropagation();
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === 'Tab') {
