@@ -242,7 +242,6 @@
         </div>
       </div>
       <p id="vocab-audio-status" class="vocab-audio-status" role="status"></p>
-      <button id="lesson-device-voice" type="button" class="voice-option" hidden>使用裝置朗讀</button>
       <dialog id="accent-dialog" class="accent-dialog" aria-labelledby="accent-dialog-title">
         <form id="accent-form">
           <h2 id="accent-dialog-title">解鎖隱藏口音</h2>
@@ -582,7 +581,6 @@
     const vocabTitle = document.getElementById('vocab-preview-title');
     const vocabToggleLabel = document.getElementById('vocab-toggle-label');
     const audioStatus = document.getElementById('vocab-audio-status');
-    const deviceVoice = document.getElementById('lesson-device-voice');
     const accentButtons = document.querySelectorAll('#accent-options [data-accent]');
     const voiceButtons = document.querySelectorAll('#voice-options [data-voice]');
     const usButton = document.querySelector('[data-accent="us"]');
@@ -602,26 +600,20 @@
     }
 
     function playPreviewClip(word){
-      deviceVoice.hidden = true;
       const profile = selectedAudioProfile();
       const label = accentButton.textContent + voiceButton.textContent;
       audioStatus.textContent = label + '・' + word;
       const fallback = () => { audioStatus.textContent = word + ' 的' + label + '音檔播放失敗，請再點一次。'; };
-      if(!window.WordAudio || !WordAudio.play(word, {profile, fallback})){
-        audioStatus.textContent = word + ' 尚無' + label + '音檔。';
-        deviceVoice.hidden = !(scope === 'lesson' && word === lastPreviewWord && 'speechSynthesis' in window);
+      if(window.WordAudio?.play(word, {profile, fallback})) return;
+      if(scope === 'lesson' && speakPreviewWord(word, true)){
+        audioStatus.textContent = '英文朗讀・' + word;
+        return;
       }
+      audioStatus.textContent = word + ' 尚無' + label + '音檔。';
     }
-
-    deviceVoice.addEventListener('click', () => {
-      if(!lastPreviewWord) return;
-      audioStatus.textContent = '裝置朗讀・' + lastPreviewWord;
-      speakPracticeWord(lastPreviewWord, true);
-    });
 
     function clearPreviewAudio(){
       if(window.WordAudio) WordAudio.stop();
-      deviceVoice.hidden = true;
       audioStatus.textContent = '';
     }
 
@@ -678,7 +670,7 @@
       selectAccent(indiaButton);
     });
 
-    // The practice picker keeps system speech for custom lesson words without a recording.
+    // Lesson previews and the practice picker share browser speech for unrecorded words.
     let previewVoices = [];
     let previewSpeechPrimed = false;
 
@@ -698,9 +690,16 @@
       loadPreviewVoices();
       try { window.speechSynthesis.addEventListener('voiceschanged', loadPreviewVoices); } catch(e){ window.speechSynthesis.onvoiceschanged = loadPreviewVoices; }
     }
-    function speakPracticeWord(word,fallbackOnly){
-      if(!fallbackOnly&&window.WordAudio&&WordAudio.play(word,{fallback:()=>speakPracticeWord(word,true)})){primePreviewSpeech();return;}
-      if(!word || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+    function speakPracticeWord(word){
+      if(window.WordAudio?.play(word, {fallback: () => speakPreviewWord(word)})){
+        primePreviewSpeech();
+        return;
+      }
+      speakPreviewWord(word);
+    }
+
+    function speakPreviewWord(word, preferGoogle = false){
+      if(!word || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return false;
       window.ExampleAudio?.stop();
       try {
         const synth = window.speechSynthesis;
@@ -708,10 +707,12 @@
         const utterance = new SpeechSynthesisUtterance(String(word));
         utterance.lang = 'en-US';
         utterance.rate = .85;
-        const voice = previewVoices.find(v => v.lang === 'en-US') || previewVoices.find(v => /^en[-_]/i.test(v.lang));
+        const googleVoice = preferGoogle && previewVoices.find(v => v.name === 'Google US English');
+        const voice = googleVoice || previewVoices.find(v => v.lang === 'en-US') || previewVoices.find(v => /^en[-_]/i.test(v.lang));
         if(voice) utterance.voice = voice;
         synth.speak(utterance);
-      } catch(e){}
+        return true;
+      } catch(e){ return false; }
     }
 
     let openExample = null;
@@ -778,7 +779,6 @@
     }
     examplePlay.addEventListener('click', () => {
       if(!openExample) return;
-      deviceVoice.hidden = true;
       audioStatus.textContent = '';
       ExampleAudio.play(openExample.entry, examplePlay, examplePlayback(openExample.entry));
     });
@@ -797,9 +797,7 @@
       });
       if(lastPreviewWord && !words.some(w => w.word === lastPreviewWord)){
         lastPreviewWord = '';
-        deviceVoice.hidden = true;
-        audioStatus.textContent = '';
-        if(window.WordAudio) WordAudio.stop();
+        clearPreviewAudio();
       }
       vocabGrid.scrollTop = 0;
       vocabGrid.replaceChildren(examplePanel);
@@ -929,9 +927,7 @@
       else {
         closeExample();
         lastPreviewWord = '';
-        deviceVoice.hidden = true;
-        audioStatus.textContent = '';
-        if(window.WordAudio) WordAudio.stop();
+        clearPreviewAudio();
       }
     });
 
