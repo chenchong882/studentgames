@@ -19,6 +19,7 @@
 }
 
 body {
+  --topbar-inset: env(safe-area-inset-top, 0px);
   margin: 0;
   overflow: hidden;
   background: var(--ink);
@@ -28,6 +29,12 @@ body {
   grid-template-rows: 58px minmax(0,1fr) 43px;
   height: 100vh;
   height: 100dvh;
+}
+
+/* iPadOS Home Screen apps can blur the page below the reported safe area. */
+body.ipad-web-app {
+  --topbar-inset: 0px;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 40px);
 }
 
 button,a {
@@ -1736,7 +1743,7 @@ body.boosting .streaks {
     --dash-bottom: max(0px,env(safe-area-inset-bottom));
   }
   body:is([data-phase="countdown"],[data-phase="race"],[data-phase="paused"],[data-phase="finished"]) {
-    grid-template-rows: calc(44px + env(safe-area-inset-top)) minmax(0,1fr);
+    grid-template-rows: calc(44px + var(--topbar-inset)) minmax(0,1fr);
   }
   body:is([data-phase="countdown"],[data-phase="race"],[data-phase="paused"],[data-phase="finished"]) footer {
     display: none;
@@ -1745,7 +1752,7 @@ body.boosting .streaks {
     padding-inline: max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right));
   }
   body:is([data-phase="countdown"],[data-phase="race"],[data-phase="paused"],[data-phase="finished"]) .topbar {
-    padding-top: env(safe-area-inset-top);
+    padding-top: var(--topbar-inset);
     border-bottom-width: 1px;
   }
   body:is([data-phase="countdown"],[data-phase="race"],[data-phase="paused"],[data-phase="finished"]) .topbar button {
