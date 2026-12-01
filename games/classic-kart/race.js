@@ -367,6 +367,7 @@
     const onGrid = value === 'grid';
     rivalGroup.visible = !onGrid;
     el('grid-card').hidden = !onGrid;
+    el('grid-hub').hidden = !onGrid;
     el('match-card').hidden = value !== 'matching';
     const beforeGrid = value === 'matching' || (value === 'paused' && beforePause === 'matching');
     el('hud').hidden = onGrid || beforeGrid;
@@ -792,6 +793,7 @@
   }
   el('race-confirm-cancel').onclick = () => confirmation.close();
   el('hub').addEventListener('click', confirmHubLink);
+  el('grid-hub').addEventListener('click', confirmHubLink);
   el('orientation-hub')?.addEventListener('click', confirmHubLink);
 
   function openModal(kind, title, onDismiss) {

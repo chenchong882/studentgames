@@ -142,6 +142,20 @@ svg {
   background: #2c465b;
 }
 
+#grid-hub {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  width: auto;
+  min-width: 44px;
+  padding-inline: 7px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+#grid-hub svg { transform: rotate(180deg); }
+
 #stage {
   position: relative;
   min-height: 0;
@@ -1595,6 +1609,7 @@ body[data-phase="finished"] #modal button:focus-visible { outline-color: #983522
 
 @media(max-width:410px) {
   body:not([data-phase="grid"]) .brand-classic { display: none; }
+  #grid-hub span { display: none; }
 }
 
 @media(max-height:540px) and (orientation:landscape) {
