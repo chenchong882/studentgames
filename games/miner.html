@@ -627,9 +627,23 @@
     #miner-tutorial-replay { display:none; }
     .miner-phone #miner-tutorial-replay { display:inline-block; }
     .miner-phone .miner-desktop-help { display:none; }
+    #miner-shoot-hint { display:none; }
+    #miner-release-tip { display:none; }
     @media (orientation:landscape) {
-        .miner-phone .shell { grid-template-rows:44px minmax(0,1fr); gap:4px; }
+        .miner-phone .shell { grid-template-columns:minmax(0,1fr) 48px;
+            grid-template-rows:44px minmax(0,1fr); gap:4px 0; }
+        .miner-phone .hud { grid-column:1 / -1; }
+        .miner-phone .game-wrap {
+            --miner-release-right:calc(var(--miner-canvas-inset-x,0px) + 8px);
+            --miner-release-bottom:calc(var(--miner-canvas-inset-y,0px) + 8px);
+            --miner-release-height:48px;
+        }
         .miner-phone .miner-controls { display:none; }
+        .miner-phone #miner-shoot-hint { display:block; place-self:center; margin:0; color:var(--cream);
+            font-size:15px; font-weight:700; line-height:1.2; letter-spacing:.16em;
+            writing-mode:vertical-rl; text-orientation:upright; text-shadow:0 1px 3px #000;
+            pointer-events:none; opacity:0; visibility:hidden; transition:opacity .2s ease, visibility .2s; }
+        .miner-phone #miner-shoot-hint.is-visible { opacity:1; visibility:visible; }
         .miner-phone #miner-bottom { position:absolute; left:calc(var(--miner-canvas-inset-x,0px) + 10px);
             bottom:calc(var(--miner-canvas-inset-y,0px) + 10px); top:auto; grid-area:auto; height:24px;
             width:calc(var(--miner-canvas-width,100%) - 84px); justify-content:center; z-index:35; }
@@ -637,9 +651,22 @@
         .miner-phone #miner-progress-label { font-size:12px; }
         .miner-phone #miner-action-hint { display:none; }
         .miner-phone #miner-toast { bottom:calc(100% + 10px); font-size:12px; }
-        .miner-phone #miner-release-btn { position:absolute; right:calc(var(--miner-canvas-inset-x,0px) + 8px);
-            bottom:calc(var(--miner-canvas-inset-y,0px) + 8px); width:52px; height:48px; min-height:48px; z-index:36; }
-        .miner-phone .miner-release-name { display:none; }
+        .miner-phone #miner-release-btn { position:absolute; right:var(--miner-release-right);
+            bottom:var(--miner-release-bottom); width:52px; height:var(--miner-release-height);
+            min-height:var(--miner-release-height); z-index:36; }
+        .miner-phone #miner-release-btn svg { width:22px; height:22px; flex:none; }
+        .miner-phone .miner-release-name { font-size:11px; line-height:1; }
+        .miner-phone #miner-release-tip.is-visible { display:block; position:absolute; z-index:37;
+            right:var(--miner-release-right); bottom:calc(var(--miner-release-bottom) + var(--miner-release-height) + 16px);
+            margin:0; padding:6px 9px; border:1px solid var(--gold); border-radius:8px;
+            color:var(--cream); background:var(--ink); font-size:13px; font-weight:800; line-height:1.3;
+            pointer-events:none; }
+        .miner-phone #miner-release-tip::after { content:""; position:absolute; right:20px; bottom:-5px;
+            width:8px; height:8px; background:var(--ink); border-right:1px solid var(--gold);
+            border-bottom:1px solid var(--gold); transform:rotate(45deg); }
+    }
+    @media (prefers-reduced-motion:reduce) {
+        .miner-phone #miner-shoot-hint { transition:none; }
     }
 
 </style>
@@ -678,6 +705,7 @@
         <section class="game-wrap">
             <canvas id="gameCanvas" width="1080" height="675"></canvas>
             <button id="miner-cart-speech-btn" type="button" aria-label="拖曳移動礦車，輕點重聽英文發音"></button>
+            <p id="miner-release-tip">點這裡，放掉鉤住的東西</p>
             <div id="miner-startscreen" class="startscreen hidden">
                 <div class="startscreen-card">
                     <h2 id="ss-title">⛏️ 單字挖金礦</h2>
@@ -705,6 +733,7 @@
             </div>
         </section>
 
+        <p id="miner-shoot-hint">點礦坑放鉤</p>
         <section class="miner-controls" aria-label="遊戲操作">
             <button class="corner-btn" id="move-left-btn" type="button" aria-label="按住讓礦車往左">◀ 往左拉</button>
             <div id="miner-bottom" aria-hidden="true">
@@ -715,9 +744,9 @@
                     <span id="miner-progress-label"></span>
                 </div>
             </div>
-            <button id="miner-release-btn" type="button" aria-label="脫鉤，剩餘 1 次" title="脫鉤（X）" hidden disabled>
+            <button id="miner-release-btn" type="button" aria-label="脫鉤，剩餘 1 次" aria-describedby="miner-release-tip" title="脫鉤（X）" hidden disabled>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3v9a5 5 0 1 1-10 0v-2l3 2M3 3l18 18"/></svg>
-                <span class="miner-release-name">脫鉤 X</span><span id="miner-release-count" aria-hidden="true">1</span>
+                <span class="miner-release-name">脫鉤<span class="miner-desktop-help"> X</span></span><span id="miner-release-count" aria-hidden="true">1</span>
             </button>
             <button class="corner-btn" id="move-right-btn" type="button" aria-label="按住讓礦車往右">往右拉 ▶</button>
         </section>
@@ -798,6 +827,7 @@
     const moveRightBtn = document.getElementById("move-right-btn");
     const releaseBtn = document.getElementById("miner-release-btn");
     const releaseCountEl = document.getElementById("miner-release-count");
+    const releaseTipEl = document.getElementById("miner-release-tip");
     const shopEl = document.getElementById("miner-shop");
     const shopBuyBtn = document.getElementById("miner-shop-buy");
     const shopContinueBtn = document.getElementById("miner-shop-continue");
@@ -808,6 +838,7 @@
     const progressFillEl = document.getElementById("miner-progress-fill");
     const progressLabelEl = document.getElementById("miner-progress-label");
     const actionHintEl = document.getElementById("miner-action-hint");
+    const shootHintEl = document.getElementById("miner-shoot-hint");
     const startScreenEl = document.getElementById("miner-startscreen");
     const startBtn = document.getElementById("miner-start-btn");
     const ssTitleEl = document.getElementById("ss-title");
@@ -1027,11 +1058,13 @@
     let hookSeconds = 0;
     let state = "IDLE";
     let idleSeconds = 0;
+    let hasLaunchedHook = false;
     let gamePhase = "READY";
     let caughtItem = null;
     let caughtReturnSeconds = 0;
     let caughtPullSpeed = 0;
     let releaseTools = 1;
+    let releaseTipUntil = null; // null 代表本局還沒顯示，0 代表提示已收起。
     let supplyCoins = 0;
     let shopOpen = false;
     let score = 0;
@@ -1315,6 +1348,10 @@
         GameRuntime.text(releaseCountEl, count);
         releaseBtn.disabled = gamePhase !== "PLAYING" || paused || guideOpen || shopOpen
             || (!tutorial && (state !== "RETRACTING" || !caughtItem || releaseTools <= 0));
+        if (minerPhone && !tutorial) {
+            if (!releaseBtn.disabled && releaseTipUntil === null) releaseTipUntil = performance.now() + 2400;
+            if (releaseBtn.disabled && releaseTipUntil !== null) releaseTipUntil = 0;
+        }
         releaseBtn.setAttribute("aria-label", tutorial ? "練習脫鉤，不消耗道具" : `使用脫鉤鉗，剩餘 ${count} 次`);
         releaseBtn.title = tutorial ? "練習脫鉤" : `脫鉤鉗 ×${count}（X）`;
     }
@@ -1462,6 +1499,7 @@
         resetMovement();
         hideMinerShop();
         releaseTools = 1;
+        releaseTipUntil = null;
         supplyCoins = 0;
         caughtReturnSeconds = caughtPullSpeed = 0;
         score = 0;
@@ -1473,6 +1511,7 @@
         bombCount = 0;
         rockCount = 0;
         level = 1;
+        hasLaunchedHook = false;
         gameWon = false;
         applyLevelCfg();
         timeLeft = GAME_SECONDS;
@@ -1758,6 +1797,7 @@
             state = "SHOOTING";
             hookSeconds = 0;
             idleSeconds = 0;
+            if (!minerTutorialStep) hasLaunchedHook = true;
             markMinerTutorialAction("shoot");
             renderActionHint();
             setStatus("鉤子發射");
@@ -2637,8 +2677,12 @@
 
     function renderActionHint() {
         if (!actionHintEl) return;
-        const visible = gamePhase === "PLAYING" && !paused && !guideOpen && !minerTutorialStep
-            && (state !== "IDLE" || idleSeconds >= 3);
+        const playing = gamePhase === "PLAYING" && !paused && !guideOpen && !minerTutorialStep;
+        if (minerPhone) {
+            shootHintEl.classList.toggle("is-visible", playing && !shopOpen && level === 1 && !hasLaunchedHook);
+            releaseTipEl.classList.toggle("is-visible", playing && !releaseBtn.disabled && releaseTipUntil > performance.now());
+        }
+        const visible = playing && (state !== "IDLE" || idleSeconds >= 3);
         const hint = state === "SHOOTING" ? "再點礦坑可提早收回，礦車仍可移動"
             : state === "RETRACTING" ? (caughtItem?.type === "gold"
                 ? `${caughtItem.sizeLabel}${caughtItem.pullFactor === MIN_GOLD_PULL_FACTOR ? "較重，慢慢拉回中" : "回收中"}，仍可拖曳礦車`
