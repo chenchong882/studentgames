@@ -83,7 +83,7 @@ const CFG = {
   MISSILE_TURN:      0.045,
   TRAJ_STEPS_EASY:   35,
   TRAJ_STEPS_HARD:   18,
-  BOMBS_PER_LEVEL:   6,    // bombs available per level
+  BOMBS_PER_LEVEL:   5,    // bombs available per level
   // ── Hard-mode anti-air turrets ──
   TURRET_FIRE_MIN:   115,  // frames between volleys (~1.9s)
   TURRET_FIRE_MAX:   210,  // ~3.5s

@@ -381,7 +381,7 @@
         <span id="score-label">⭐ 0</span>
       </div>
       <span id="level-label">第 1 關</span>
-      <span id="ammo-label">🚀 剩餘 6</span>
+      <span id="ammo-label">🚀 剩餘 5</span>
     </div>
     <div id="conditions"></div>
     <div id="btn-row">
@@ -400,7 +400,8 @@
           <h2>🌊 詳細玩法</h2>
           🖱️ <b>滑鼠移動準星</b>，左鍵或空白鍵發射；手機單指拖曳瞄準，另一指可按「發射」鈕開火。<br>
           🔢 字卡和船上<b>相同編號</b>是一組，也可以直接瞄準字卡發射；配對線的顏色只用來認船。<br>
-          🚀 擊沉<b>符合天空所有條件</b>的船，越遠分數越高；連續命中可提高連擊倍率。<br>
+          🚀 每回合基本配給 <b>5 發</b>。打中正確字卡得原分，直接打中正確船身得 <b>2 倍分數</b>。<br>
+          🎯 越遠分數越高，連續命中可提高連擊倍率。<br>
           📖 題目包含中文意思、挖空句子與圖片題。<br>
           🏁 每關擊沉 <b>2 艘</b>目標船才過關；失敗會扣命。<br>
           💥 困難模式中，敵方狙擊手約 10 秒後會現身反擊。<br>
@@ -517,11 +518,11 @@ const MAX_LEVEL = 8;         // 最高關卡
 const MONSTER_WINDUP = 1.2;  // 海怪不打掉時，襲擊前的預警秒數
 const MONSTER_HP = 3;        // 海怪命中 3 發即擊敗（給隨機大獎）
 const MONSTER_SPAWN = 45;    // 海怪平均多久出現一隻（秒）
-const AMMO_BY_MODE = { simple: 6, normal: 6, hard: 6 };  // 每回合 6 發：擊敗海怪後仍有 3 發可打船
+const AMMO_BY_MODE = { simple: 5, normal: 5, hard: 5 };
 const BASE_HIT_SCORE  = 200; // 擊沉目標的基礎分數
 const WRONG_HIT_SPEEDUP = 1.25; // 簡單／一般：打錯船時目標船加速倍率
 function usesAmmo(){ return AMMO_BY_MODE[game.difficulty] != null; }
-function ammoPerRound(){ return AMMO_BY_MODE[game.difficulty] || 3; }
+function ammoPerRound(){ return AMMO_BY_MODE[game.difficulty] ?? AMMO_BY_MODE.hard; }
 const SWAY_FROM_LEVEL = 3;   // 第幾關開始船隻橫向搖擺
 const SPAWN_Z      = 330;    // 船隻出生距離
 const SHORE_Z      = 42;     // 抵達岸邊距離
@@ -579,7 +580,7 @@ const game = {
   monsterCd: 8,
   timer: ROUND_TIME_HARD,
   roundTime: ROUND_TIME_HARD,
-  ammo: 3,                // 本回合剩餘彈藥（限彈模式，startRoundCommon 依模式補滿）
+  ammo: AMMO_BY_MODE.hard, // 本回合剩餘彈藥
   nextAmmoBonus: 0,       // 一發命中累積的下回合額外彈藥
   shotsThisRound: 0,      // 本回合已發射數（判斷一發命中）
   ships: [],
@@ -771,7 +772,7 @@ function advanceGameActions(dt) {
 function startRoundCommon() {
   gameActions = [];
   game.ammoPending = false;
-  // 補充本回合彈藥（限彈模式皆為 6 發；特殊不限彈）
+  // 補充基本配給與上回合獲得的額外彈藥
   game.ammo = ammoPerRound() + game.nextAmmoBonus;
   game.nextAmmoBonus = 0;
   game.shotsThisRound = 0;
@@ -941,6 +942,20 @@ function shipScreenRect(ship) {
   return { x: p.sx, y, u, left: p.sx - 6.2 * u, right: p.sx + 6.2 * u, top: y - 7.5 * u, bottom: y + 1.6 * u };
 }
 
+function findShipHit(x, y) {
+  let ship = null;
+  for (const s of game.ships) {
+    if (!s.alive || s.sinking > 0) continue;
+    // 字卡畫在船身上方，重疊時先算命中字卡。
+    if (labelHit(s, x, y)) return { ship: s, hitBody: false };
+    const r = shipScreenRect(s);
+    const pad = r.u * 1.2;
+    if (x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad &&
+        (!ship || s.z < ship.z)) ship = s;
+  }
+  return ship ? { ship, hitBody: true } : null;
+}
+
 function fire() {
   if (game.state !== "playing" || game.fireLock || game.rockets.length) return;
   // 限彈模式（簡單／一般／困難）：沒有彈藥不能發射
@@ -989,16 +1004,8 @@ function resolveImpact(x, y, fxX, fxY, fromBurst) {
     return;
   }
 
-  let hit = null;
-  for (const s of game.ships) {
-    if (!s.alive || s.sinking > 0) continue;
-    const r = shipScreenRect(s);
-    const pad = r.u * 1.2;
-    if (labelHit(s, x, y) || (x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad)) {
-      if (labelHit(s, x, y)) { hit = s; break; }
-      if (!hit || s.z < hit.z) hit = s;
-    }
-  }
+  const impact = findShipHit(x, y);
+  const hit = impact?.ship;
   spawnExplosion(fxX ?? x, fxY ?? y, !!hit);
   game.shakeT = 0.35;
 
@@ -1020,17 +1027,17 @@ function resolveImpact(x, y, fxX, fxY, fromBurst) {
     // 距離加成：越遠擊沉分數越高（近 ×1 ～ 遠 ×2.5）
     const distT = clamp((hit.z - SHORE_Z) / (SPAWN_Z - SHORE_Z), 0, 1);
     const distMult = 1 + distT * 1.5;
-    const gained = Math.round(BASE_HIT_SCORE * distMult * comboMult);
+    const gained = Math.round(BASE_HIT_SCORE * distMult * comboMult) * (impact.hitBody ? 2 : 1);
     game.score += gained;
-    let comboText = "";
-    if (distT > 0.6) comboText += "  🎯遠距狙擊";
-    if (comboMult > 1) comboText += `  🔥x${comboMult}`;
+    let bonusText = impact.hitBody ? "  船身 ×2" : "";
+    if (distT > 0.6) bonusText += "  🎯遠距狙擊";
+    if (comboMult > 1) bonusText += `  🔥x${comboMult}`;
     // 困難模式：一發命中，下回合 +1 發子彈
     if (game.difficulty === "hard" && game.shotsThisRound === 1) {
-      game.nextAmmoBonus += 1; comboText += "  一發入魂+1彈";
+      game.nextAmmoBonus += 1; bonusText += "  一發入魂+1彈";
     }
     sfx.good();
-    showToast(`命中 +${gained}${comboText}`, "#ffe082");
+    showToast(`命中 +${gained}${bonusText}`, "#ffe082");
     game.lastRoundWon = true;
     game.roundEnding = true;   // 命中後到換回合前，避免 timer 歸零又誤觸發逃走
     afterGameTime(endRound, 1400);
@@ -1496,8 +1503,6 @@ function startBossRound(lv) {
   game.qType = GameSetup.usePicture(hasPicBank()) ? "en2pic" : "cn2en";   // 只玩圖片題時，魔王護衛艦也全改掛圖片
   game.monster = null;            // 魔王戰不出海怪
   $("conditions").innerHTML = "";
-  // 限彈模式魔王戰配給較多彈藥（HP + 3）
-  if (usesAmmo()) game.ammo = cfg.hp + 3;
   spawnBossWave();
   showToast(`👑 ${cfg.name} 出現！本體打不壞，先擊沉答對的護衛艦！`, "#ff8a80");
   updateHUD();
@@ -1560,16 +1565,8 @@ function bossBodyHit(b, x, y) {
 function resolveBossImpact(x, y, fxX, fxY) {
   const b = game.boss;
   if (!b || b.waveEnding || b.landed || b.sinking > 0 || game.ammoPending) return;
-  let hit = null;
-  for (const s of game.ships) {
-    if (!s.alive || s.sinking > 0) continue;
-    const r = shipScreenRect(s);
-    const pad = r.u * 1.2;
-    if (labelHit(s, x, y) || (x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad)) {
-      if (labelHit(s, x, y)) { hit = s; break; }
-      if (!hit || s.z < hit.z) hit = s;
-    }
-  }
+  const impact = findShipHit(x, y);
+  const hit = impact?.ship;
 
   // 打中魔王本體：攻擊無效（本體無敵），提示玩法並退還彈藥，不當成落水懲罰
   if (!hit && !b.landed && b.sinking === 0 && bossBodyHit(b, x, y)) {
@@ -1597,14 +1594,15 @@ function resolveBossImpact(x, y, fxX, fxY) {
     RoundReview.correct();
     b.waveEnding = true;
     b.hp--;
-    game.score += 150;
+    const gained = 150 * (impact.hitBody ? 2 : 1);
+    const bonusText = impact.hitBody ? "  船身 ×2" : "";
+    game.score += gained;
     game.combo++;
     game.maxCombo = Math.max(game.maxCombo, game.combo);
     sfx.good();
-    updateHUD();
     if (b.hp <= 0) {
       game.score += b.score;
-      showToast(`💥 擊沉 ${b.name}！+${b.score}`, "#ffe082");
+      showToast(`💥 擊沉 ${b.name}！魔王 +${b.score}／護衛艦 +${gained}${bonusText}`, "#ffe082");
       b.sinking = 0.001;
       game.bossesDone[b.lv] = true;
       game.fireLock = true;
@@ -1618,10 +1616,11 @@ function resolveBossImpact(x, y, fxX, fxY) {
         endRound();
       }, 1800);
     } else {
-      showToast("🎯 命中！魔王 HP -1", "#ffe082");
+      showToast(`🎯 命中 +${gained}${bonusText}／魔王 HP -1`, "#ffe082");
       game.fireLock = true;
       afterGameTime(() => { if (game.boss && !game.boss.landed) { if (usesAmmo() && game.ammo <= 0) { game.ammo = ammoPerRound(); showToast("🎯 答對補給！彈藥已補滿", "#ffe082"); } spawnBossWave(); game.fireLock = false; updateHUD(); } }, 900);
     }
+    updateHUD();
   } else {
     RoundReview.wrong({chosen:hit.word.word});
     game.score = Math.max(0, game.score - 100);
