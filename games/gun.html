@@ -1794,9 +1794,11 @@ function grenadeBox(x,z){
   const item={m,pil,x,z,type:'grenade',amount:1,big:false,taken:false,t:0,life:24};pickups.push(item);return item;
 }
 function spawnZombieDrop(x,z){
-  const r=Math.random();
-  if(r<.05)grenadeBox(x+rnd(-.6,.6),z+rnd(-.6,.6));
-  else if(r<.35)ammoBox(x+rnd(-.6,.6),z+rnd(-.6,.6),AMMO_PICKUP_AMOUNT,false);
+  const ammoLeft=mag+reserve;
+  const ammoDropChance=ammoLeft<=4?60:(ammoLeft<=10?45:30);
+  const grenadeDropChance=5,roll=Math.random()*100;
+  if(roll<grenadeDropChance)grenadeBox(x+rnd(-.6,.6),z+rnd(-.6,.6));
+  else if(roll<grenadeDropChance+ammoDropChance)ammoBox(x+rnd(-.6,.6),z+rnd(-.6,.6),AMMO_PICKUP_AMOUNT,false);
 }
 function spawnCaptureReward(h){
   const a=rnd(TAU),x=h.cx+Math.sin(a)*2,z=h.cz+Math.cos(a)*2,r=Math.random();
