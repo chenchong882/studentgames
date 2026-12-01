@@ -1557,19 +1557,18 @@ function render(){
   if(killTarget) drawCinematic();
 }
 
-/* ---------- 前景: 我方掩體牆 + 蹲姿狙擊手(第三人稱) ---------- */
+/* ---------- 前景: 掩體牆與備用狙擊槍 ---------- */
 function drawForeground(){
   const a = clamp(1 - scopeBlend*1.6, 0, 1);   // 開鏡時整個前景淡出(換成鏡頭內畫面)
   if(a <= 0.01) return;
   const wallTop = VH*0.66;
   ctx.save();
   ctx.globalAlpha = a;
-  drawAllySniper(wallTop);    // 先畫人
-  drawCoverWall(wallTop);     // 再畫牆蓋住下半身 → 視覺上「蹲在牆後」
+  drawCoverWall(wallTop);
   drawMountedRifle(wallTop);  // 牆角架著的備用狙擊槍(沙袋+腳架), 增加狙擊巢臨場感
   ctx.restore();
 }
-// 牆角架在沙袋上的備用狙擊槍(放在狙擊手對側、畫面邊緣, 不擋大樓)
+// 備用狙擊槍架在畫面邊緣的沙袋上。
 function drawMountedRifle(wallTop){
   const left = SETTINGS.leftHanded;
   const rx = left ? VW*0.16 : VW*0.84;
@@ -1626,50 +1625,6 @@ function drawCoverWall(top){
     ctx.fillStyle='rgba(185,192,177,.11)'; ctx.fillRect(x+2,y,1,VH-y);
   }
 }
-// 我方狙擊手(背面視角, 蹲↔起身由 scopeBlend 控制)
-function drawAllySniper(wallTop){
-  const up = clamp(scopeBlend,0,1);
-  const left = SETTINGS.leftHanded;
-  const sx = left ? VW*0.86 : VW*0.14;
-  const S = clamp(VH*0.0013, 0.72, 1.3);
-  ctx.save();
-  ctx.translate(sx, wallTop + 5 - up*32);
-  if(left) ctx.scale(-1,1);
-  ctx.scale(S, S);
-  const cloth='#444e47', clothD='#293333', clothL='#727c70', skin='#93745f';
-  // 步槍只在探頭開鏡時舉起；蹲下時完全藏進牆後，避免只露一根黑色槍管
-  if(up > 0.18){
-    ctx.save();
-    ctx.globalAlpha *= clamp((up-0.18)/0.34,0,1);
-    ctx.rotate(-0.10 - up*0.16);
-    ctx.strokeStyle = '#14171c'; ctx.lineWidth = 8; ctx.lineCap = 'round';
-    const bl = 70 + up*95;
-    ctx.beginPath(); ctx.moveTo(6, -6); ctx.lineTo(30, -bl); ctx.stroke();
-    if(up > 0.25){ ctx.fillStyle = '#0e1116'; ctx.fillRect(14, -bl*0.55, 16, 24); } // 瞄準鏡
-    ctx.restore();
-  }
-  // 背光沿肩線勾邊，衣領與袖褶保持暗部。
-  const bg = ctx.createLinearGradient(-48,0, 48,0);
-  bg.addColorStop(0,clothD); bg.addColorStop(0.5,cloth); bg.addColorStop(1,clothL);
-  figurePanel(bg,-48,28,-39,3,-18,-8,-8,-13,17,-11,38,-3,47,12,51,70,-49,71);
-  figurePanel(clothL,-39,3,-18,-8,-8,-13,1,-12,-14,-6,-32,2);
-  figurePanel(clothD,-20,-6,-8,-12,19,-11,26,-5,15,1,-1,4);
-  // 背帶
-  ctx.strokeStyle = clothD; ctx.lineWidth = 7;
-  ctx.beginPath(); ctx.moveTo(-20,-4); ctx.lineTo(-10,76); ctx.moveTo(22,-4); ctx.lineTo(10,76); ctx.stroke();
-  // 後腦 + 毛帽
-  ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(2,-24,20,0,Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#2b3530'; ctx.beginPath(); ctx.arc(2,-28,21,Math.PI*0.96,Math.PI*2.04); ctx.fill();
-  ctx.fillStyle='#3e4a48'; ctx.fillRect(-19,-28,42,7);
-  ctx.strokeStyle='#59625a'; ctx.lineWidth=1.3;
-  ctx.beginPath();ctx.moveTo(-14,-30);ctx.quadraticCurveTo(-13,-42,-3,-47);
-  ctx.moveTo(-8,-29);ctx.quadraticCurveTo(-7,-41,-1,-46);ctx.stroke();
-  // 握槍手臂(前伸)
-  ctx.strokeStyle = cloth; ctx.lineWidth = 16; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(24,8); ctx.lineTo(16,-26); ctx.stroke();
-  ctx.restore();
-}
-
 // 靜態城市與建材共用固定種子，平移與放大時紋理留在原位。
 function sceneryRandom(seed){
   return ()=>{ seed=(Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296; };
