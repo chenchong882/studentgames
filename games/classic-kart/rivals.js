@@ -23,10 +23,11 @@
   ];
   // Spread the field between the fastest and slowest engines and cornering targets of each difficulty.
   const fieldPaces = {
-    normal: {pace:[1.155,1.12], corner:[23.6,23.0]},
-    hard:   {pace:[1.175,1.14], corner:[24.3,23.5]}
+    normal: {pace:[1.20,1.16], corner:[25.2,24.2], boostWait:[11,18]},
+    hard:   {pace:[1.24,1.20], corner:[26.4,25.1], boostWait:[8,13]}
   };
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+  const randomBetween = range => range[0] + Math.random() * (range[1] - range[0]);
   const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
   const steerPeriod = 1 / 20;
   const curvatureMaps = new WeakMap();
@@ -62,14 +63,14 @@
       const [identity] = pool.splice(Math.floor(Math.random()*pool.length), 1);
       const fraction = index / (driverSlots.length - 1);
       const driver = {...slot, pace:field.pace[0] + (field.pace[1] - field.pace[0])*fraction,
-        corner:field.corner[0] + (field.corner[1] - field.corner[0])*fraction};
+        corner:field.corner[0] + (field.corner[1] - field.corner[0])*fraction, boostWait:field.boostWait};
       const car = drive.create(startPose(track, driver.gridSlot));
       const startLane = track.gridLanes[driver.gridSlot];
       return {
         ...identity,
         car, previousPose:{x:car.x, z:car.z, yaw:car.yaw}, progress:0, finishedAt:null,
         projection:track.project(car.x, car.z, 0), finishDistance:laps * track.length,
-        driver, line:startLane, thinkIn:0, driftAgainAt:0, input:{}
+        driver, line:startLane, thinkIn:0, driftAgainAt:0, boostAgainAt:randomBetween(field.boostWait)*.5, input:{}
       };
     });
   }
@@ -139,10 +140,10 @@
     input.right = steer > .018;
 
     const cfg = drive.config, brake = Math.min(22, cfg.braking * .74);
-    let speedLimit = drive.speedLimitFor(pace, car.boostKind);
+    let roadSpeedLimit = Infinity;
     const steeringTorque = cfg.frontAxle * cfg.frontStiffness * cfg.steerHigh * Math.PI / 180;
     const yawRate = steeringTorque / (cfg.yawInertia * cfg.yawDamping);
-    // Look far enough ahead to brake for a hairpin even after a launch boost.
+    // Look far enough ahead to brake for a hairpin even during a nitro boost.
     const brakeHorizon = Math.max(120, car.speed ** 2 / (2 * brake) + 12);
     for (let look = 0; look <= brakeHorizon; look += 6) {
       const curvature = bends.at(p.s + look);
@@ -150,16 +151,16 @@
       const radius = Math.max(10, 1 / Math.abs(curvature) - Math.sign(curvature) * rival.line);
       const cornerSpeed = Math.min(Math.sqrt(driver.corner * radius), .69 * yawRate * radius);
       const safeSpeed = Math.sqrt(cornerSpeed ** 2 + 2 * brake * Math.max(0, look - 5));
-      speedLimit = Math.min(speedLimit, safeSpeed);
+      roadSpeedLimit = Math.min(roadSpeedLimit, safeSpeed);
     }
     for (const other of traffic) {
       if (other.gap > 0 && other.gap < 8 && Math.abs(p.lateral - other.lateral) < 2.8)
-        speedLimit = Math.min(speedLimit, Math.max(7, other.speed - 2));
+        roadSpeedLimit = Math.min(roadSpeedLimit, Math.max(7, other.speed - 2));
     }
     if (rival.finishedAt !== null) {
       // Clear the stripe before stopping. The finish time stays locked at the crossing.
       const rollout = Math.max(0, driver.runout - (rival.progress - rival.finishDistance));
-      speedLimit = Math.min(speedLimit, Math.sqrt(2 * brake * rollout));
+      roadSpeedLimit = Math.min(roadSpeedLimit, Math.sqrt(2 * brake * rollout));
     }
     const canDrift = driver.drift && rival.finishedAt === null && car.speed > 17 &&
       Math.abs(bend) > .024 && Math.sign(steer) === Math.sign(bend) &&
@@ -169,6 +170,18 @@
       rival.driftAgainAt = elapsed + 3;
     }
     input.drift = elapsed < (rival.driftUntil || 0);
+    // Each rival rolls its own cooldown. Wait for a clear straight, rather than
+    // forcing a boost through braking, traffic or a drift. Use the player's nitro solver.
+    if (rival.finishedAt === null && elapsed >= rival.boostAgainAt && car.speed > 26 &&
+        car.penalty <= 0 && !car.wallContact && car.phase === 'grip' && !input.drift &&
+        car.tankTimer <= 0 && car.launchTimer <= 0 && car.miniTimer <= 0 &&
+        Math.abs(car.slip) < .10 && roadSpeedLimit > car.speed + 6 &&
+        [0,30,60,90,120].every(look => Math.abs(bends.at(p.s + look)) < .002)) {
+      car.stock = 1;
+      if (drive.useNitro(car)) rival.boostAgainAt = elapsed + cfg.nitroTime + randomBetween(driver.boostWait);
+    }
+    const boostKind = car.tankTimer > 0 ? 'tank' : car.launchTimer > 0 ? 'launch' : car.miniTimer > 0 ? 'mini' : '';
+    const speedLimit = Math.min(roadSpeedLimit, drive.speedLimitFor(pace, boostKind));
     input.throttle = car.speed < speedLimit - .2 && speedLimit > 0;
     input.brake = car.speed > speedLimit + .65;
   }
