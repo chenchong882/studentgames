@@ -88,7 +88,7 @@
   let difficulty = 'normal', launchArmed = false, launchUsed = false;
   let car = drive.create(track.sample(0)), renderCar = { ...car }, previousPose = { x: car.x, z: car.z, yaw: car.yaw };
   let phase = 'grid', beforePause = 'grid', modalKind = '', elapsed = 0, countdown = 3;
-  let progress = 0, projection = track.project(car.x, car.z, 0), gateIndex = 0, deck = [], records = [], correct = 0;
+  let progress = 0, projection = track.project(car.x, car.z, 0), gateIndex = 0, deck = [], correct = 0;
   let question = null, feedbackTime = 0, goTime = 0, cameraMode = 0, dirty = true, accum = 0, last = 0;
   const textMode = document.querySelector('input[name="question-mode"][value="text"]');
   const pictureMode = el('question-mode-listening'), questionModeNote = el('question-mode-note');
@@ -504,7 +504,6 @@
     car = drive.create(pose);
     resetPose();
     projection = track.project(car.x, car.z, 0);
-    records = [];
     gateIndex = 0;
     progress = elapsed = correct = 0;
     launchUsed = false;
@@ -708,8 +707,9 @@
     const q = deck[index], hit = lane === q.correctLane, selected = q.choices[lane];
     const revealedAnswer = q.picture ? q.answer : null;
     setQuestion(null);
-    records.push({ word: q.answer.word, chinese: q.answer.chinese, emoji: q.answer.emoji, picked: selected.word, hit });
+    const record = { answer: q.answer.word, meaning: q.answer.chinese, emoji: q.answer.emoji };
     if (hit) {
+      RoundReview.correct(record);
       correct++;
       const stored = drive.awardQuizNitro(car);
       notify(stored ? '答對！氮氣 +1（' + car.stock + '/' + cfg.slots + '）' : '答對！兩瓶氮氣已滿', false, q.picture ? 2.2 : 1.4, revealedAnswer);
@@ -717,6 +717,7 @@
       beep(990, .16, .08);
     }
     else {
+      RoundReview.wrong({ ...record, chosen: selected.word });
       drive.penalize(car);
       notify(q.picture ? '答錯' : q.answer.chinese + ' ＝ ' + q.answer.word, true, 2.2, revealedAnswer);
       beep(245, .18);
@@ -799,7 +800,7 @@
 
   function hideTuning() { el('tuning').hidden = true; el('tune').setAttribute('aria-expanded', 'false'); }
   const action = (label, handler, main = false) => { const b = document.createElement('button'); b.className = main ? 'primary' : 'secondary'; b.textContent = label; b.onclick = handler; el('dialog-actions').appendChild(b); return b; };
-  const modal = el('modal'), modalClose = el('dialog-close'), confirmation = el('race-confirm');
+  const modal = el('modal'), confirmation = el('race-confirm');
   let focusBack;
 
   function confirmRaceAction(label, onConfirm) {
@@ -836,13 +837,11 @@
   el('grid-hub').addEventListener('click', confirmHubLink);
   el('orientation-hub')?.addEventListener('click', confirmHubLink);
 
-  function openModal(kind, title, onDismiss) {
+  function openModal(kind, title) {
     if (modal.hidden)
       focusBack = document.activeElement;
     modalKind = kind;
     modal.dataset.kind = kind;
-    modalClose.hidden = !onDismiss;
-    modalClose.onclick = onDismiss || null;
     hideTuning();
     el('dialog-title').textContent = title;
     el('dialog-course').textContent = phase === 'grid' ? 'CIRCUIT TOUR' : track.name + ' / ' + track.english;
@@ -928,7 +927,7 @@
     c.append(time);
     const stats = document.createElement('div');
     stats.className = 'result-stats';
-    for (const [label, value] of [['AI 難度', difficultyNames[difficulty]], ['答對', correct], ['答錯', records.length - correct], ['正確率', Math.round(100 * correct / records.length) + '%']]) {
+    for (const [label, value] of [['AI 難度', difficultyNames[difficulty]], ['答對', correct], ['答錯', gateIndex - correct], ['正確率', Math.round(100 * correct / gateIndex) + '%']]) {
       const col = document.createElement('span'), v = document.createElement('b');
       col.textContent = label;
       v.textContent = value;
@@ -936,7 +935,7 @@
       stats.append(col);
     }
     c.append(stats);
-    if (correct === records.length) {
+    if (correct === gateIndex) {
       const perfect = document.createElement('p');
       perfect.className = 'result-perfect';
       perfect.textContent = '單字全對！';
@@ -966,58 +965,6 @@
     confirmableAction('返回遊戲大廳', returnToHub);
   }
 
-  function showRaceReview(misses, backToResult) {
-    openModal('review', '複習單字');
-    listening.unlock();
-    const missedWords = GameData.uniqueWords(misses);
-    const playMiniGame = missedWords.length > 2;
-    const hint = document.createElement('p');
-    hint.textContent = '點每個單字聽發音，綠色勾勾表示已點過。' +
-      (missedWords.length > 6 ? '點完後，小遊戲會優先練習錯得最多的 6 個字。' : '');
-    const list = document.createElement('ol');
-    list.className = 'result-review';
-    list.setAttribute('role', 'list');
-    list.setAttribute('aria-label', '本場答錯的單字');
-    const next = action(playMiniGame ? '開始錯字小遊戲' : '完成複習', () => {
-      listening.stop();
-      if (!playMiniGame) {
-        backToResult();
-        return;
-      }
-      for (const record of records) {
-        if (record.hit) RoundReview.correct(record);
-        else RoundReview.wrong(record);
-      }
-      closeModal();
-      RoundReview.show('卡丁車錯字練習', { startWithGame: true, onComplete: backToResult, completeLabel: '查看完賽成績' });
-    }, true);
-    next.disabled = true;
-    let remaining = missedWords.length;
-    for (const miss of missedWords) {
-      const item = document.createElement('li'), card = document.createElement('button'), word = document.createElement('strong');
-      card.type = 'button';
-      card.setAttribute('aria-pressed', 'false');
-      word.lang = 'en';
-      word.textContent = miss.word;
-      const picked = document.createElement('span'), wrongWord = document.createElement('span');
-      wrongWord.lang = 'en';
-      wrongWord.textContent = miss.picked;
-      picked.className = 'result-review-choice';
-      picked.append('曾選過 ', wrongWord);
-      card.append(word, ' ＝ ' + miss.chinese, picked);
-      card.onclick = () => {
-        listening.play(miss.word);
-        if (card.getAttribute('aria-pressed') === 'true') return;
-        card.setAttribute('aria-pressed', 'true');
-        next.disabled = --remaining > 0;
-      };
-      item.append(card);
-      list.append(item);
-    }
-    el('dialog-content').append(hint, list);
-    list.querySelector('button').focus({ preventScroll: true });
-  }
-
   function finish() {
     phaseTo('finished');
     clearInputs();
@@ -1025,14 +972,17 @@
     el('feedback').hidden = true;
     el('countdown').hidden = true;
     const place = standings().findIndex(driver => driver.id === 'player') + 1;
-    const misses = records.filter(r => !r.hit), backToResult = () => showRaceResult(place);
+    const backToResult = () => showRaceResult(place);
     const title = ['冠軍！第 1 名', '亞軍！第 2 名', '季軍！第 3 名'][place - 1] || '第 ' + place + ' 名衝線！';
-    openModal('celebration', title, backToResult);
+    openModal('celebration', title);
     showRaceStats();
-    if (misses.length)
-      action('複習單字', () => showRaceReview(misses, backToResult), true).focus();
-    else
-      action('查看完賽成績', backToResult, true).focus();
+    RoundReview.offer('卡丁車本局學習回顧', {
+      offerMount: el('dialog-actions'),
+      onStart() { listening.unlock(); closeModal(); },
+      onSkip: backToResult,
+      onComplete: backToResult,
+      completeLabel: '查看完賽成績'
+    });
     beep(660, .18);
     beep(880, .22, .16);
     hud();
@@ -1102,8 +1052,6 @@
         return;
       if (!el('tuning').hidden)
         hideTuning();
-      else if (modalKind && !modalClose.hidden)
-        modalClose.click();
       else if (modalKind === 'help')
         phase === 'paused' ? resume() : closeModal();
       else
@@ -1368,7 +1316,7 @@
       el('finish-countdown').firstElementChild.textContent = Math.ceil(playerFinishedAt + finishWait - elapsed);
     el('lap').textContent = clamp(Math.floor(progress / track.length) + 1, 1, LAPS);
     el('hits').textContent = correct;
-    el('misses').textContent = records.length - correct;
+    el('misses').textContent = gateIndex - correct;
     const mode = car.penalty ? '緩速' : car.boosting ? boostLabels[car.boostKind] : car.miniReady ? '補油小噴' : ({ entry: '甩尾', slide: '甩尾', counter: '反打', recover: '回抓' })[car.phase] || '';
     el('drive-status').textContent = mode;
     document.body.classList.toggle('boosting', phase === 'race' && car.boosting);
@@ -1498,7 +1446,7 @@
       place: levelAtStart() ? null : standings().findIndex(r => r.id === 'player') + 1,
       rivals: rivals.map(r => ({ id: r.id, name: r.name, x: r.car.x, z: r.car.z, speed: r.car.speed, progress: r.progress, finishedAt: r.finishedAt })),
       gateIndex, question: question ? { correctLane: question.correctLane, choices: question.choices.map(w => w.word), meaning: question.answer.chinese } : null,
-      correct, wrong: records.length - correct, vocabCount: words.length, cameraMode, fov: camera.fov, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles }) };
+      correct, wrong: gateIndex - correct, vocabCount: words.length, cameraMode, fov: camera.fov, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles }) };
   view.addEventListener('webglcontextlost', () => { away(); showFailure('3D 顯示已中斷，請重新整理以載入賽道。'); });
   syncQuestionModes();
   el('start').disabled = !GameData.ready();

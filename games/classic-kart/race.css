@@ -1185,32 +1185,13 @@ body[data-phase="finished"] #modal button:focus-visible { outline-color: #983522
 #race-confirm .primary:hover { background: #8f2b22; }
 #race-confirm button:focus-visible { outline-color: #983522; }
 
-#dialog-close {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: #475463;
-  font: 22px/1 Arial,sans-serif;
-  z-index: 1;
-}
-
-#dialog-close:hover { background: #102a4012; }
-
 .dialog .course-type {
   color: #8f4934;
   font: 800 italic 11px Arial;
   letter-spacing: .1em;
 }
 
-#modal[data-kind="celebration"] .course-type,
-#modal[data-kind="review"] .course-type { padding-right: 44px; }
+#modal[data-kind="celebration"] .course-type { padding-right: 44px; }
 
 .dialog h2,.sheet header h2 {
   margin: 9px 0 15px;
@@ -1297,51 +1278,6 @@ body[data-phase="finished"] #modal button:focus-visible { outline-color: #983522
   color: #983522;
   font-size: clamp(26px,4vw,38px);
   margin-bottom: 9px;
-}
-
-#modal[data-kind="celebration"] #dialog-actions .primary,
-#modal[data-kind="review"] #dialog-actions .primary {
-  width: 100%;
-  background: var(--yellow);
-  color: var(--ink);
-  box-shadow: 0 4px 0 #ad672c;
-  font-size: 18px;
-}
-
-#modal[data-kind="celebration"] #dialog-actions .primary:hover,
-#modal[data-kind="review"] #dialog-actions .primary:hover { background: #ffe08d; }
-
-.result-review {
-  display: grid;
-  gap: 8px;
-  max-height: min(40vh,310px);
-  margin: 0;
-  padding: 0 4px;
-  list-style: none;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.result-review button {
-  width: 100%;
-  min-height: 44px;
-  padding: 9px 13px;
-  border: 1px solid #c5cdca;
-  border-radius: 7px;
-  background: #fffdf6;
-  text-align: left;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.result-review button[aria-pressed="true"] { background: #dbf5df; border-color: #398250; color: #19572f; }
-.result-review button[aria-pressed="true"] strong::before { content: '✓ '; }
-
-.result-review-choice {
-  display: block;
-  margin-top: 4px;
-  color: #7a483b;
-  font-size: 13px;
 }
 
 .dialog-actions {
@@ -1711,14 +1647,12 @@ body[data-phase="finished"] #modal button:focus-visible { outline-color: #983522
   .dialog {
     max-height: 100%;
   }
-  #modal[data-kind="celebration"] .dialog,
-  #modal[data-kind="review"] .dialog { padding: 12px 18px; }
+  #modal[data-kind="celebration"] .dialog { padding: 12px 18px; }
   #modal[data-kind="celebration"] h2 { margin: 5px 0; }
   #modal[data-kind="celebration"] .result-time { font-size: 25px; }
   #modal[data-kind="celebration"] .result-stats { padding: 6px 0; }
   #modal[data-kind="celebration"] .result-stats b { font-size: 20px; }
-  #modal[data-kind="celebration"] #dialog-actions,
-  #modal[data-kind="review"] #dialog-actions { margin-top: 12px; }
+  #modal[data-kind="celebration"] #dialog-actions { margin-top: 12px; }
   .grid-scrim {
     background: linear-gradient(90deg,#102d41db,transparent 68%);
   }
