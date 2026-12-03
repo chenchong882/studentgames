@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#122b42">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23fb543e'/%3E%3Cpath d='m7 26 5-20h14l-2 10H10' stroke='%23fff8dd' stroke-width='3' fill='none'/%3E%3C/svg%3E">
   <title>單字巡迴賽｜Classic Kart Racing English</title>
-  <link rel="stylesheet" href="./classic-kart/race.css?v=grid-hub">
+  <link rel="stylesheet" href="./classic-kart/race.css?v=finish-review">
   <link rel="stylesheet" href="./game-orientation.css">
   <script src="./game-orientation.js?v=race-confirm"></script>
   <script defer src="./classic-kart/vendor/three.r160.min.js"></script>
@@ -23,9 +23,10 @@
   <script defer src="./classic-kart/gates.js"></script>
   <script defer src="../data/word-audio-manifest.js"></script>
   <script defer src="./word-audio.js?v=multitouch-replay"></script>
+  <script defer src="./round-review.js?v=kart-practice"></script>
   <script defer src="./background-music.js"></script>
   <script defer src="./classic-kart/listening.js"></script>
-  <script defer src="./classic-kart/race.js?v=exit-audio"></script>
+  <script defer src="./classic-kart/race.js?v=finish-review"></script>
 </head>
 <body data-phase="grid">
   <audio id="race-music" src="../assets/music/Online Game Lobby Theme.mp3" preload="none" loop></audio>
@@ -71,7 +72,7 @@
       <path fill="#fff4de" d="M3 17h3l2 7-4-1zm10 10c4 1 8 0 12-3l-3 4-7 1z"/>
     </symbol>
   </svg>
-  <template id="driver-row"><li><b class="position"></b><svg class="driver-portrait" aria-hidden="true"><use href="#racer-helmet"/></svg><span></span></li></template>
+  <template id="driver-row"><li><b class="position"></b><svg class="driver-portrait" aria-hidden="true"><use href="#racer-helmet"/></svg><span class="driver-name"></span><b class="finish-check" role="img" aria-label="已衝線" hidden>✓</b></li></template>
   <header class="topbar">
     <a class="brand" id="hub" href="../index.html" aria-label="返回學生遊戲大廳"><b class="flag-tile"><svg><use href="#flag"/></svg></b><span><span class="brand-classic">CLASSIC </span><i>KART</i></span></a>
     <span class="brand-sub">RACING ENGLISH</span>
@@ -141,6 +142,7 @@
       <div id="feedback" role="status" hidden></div>
       <div id="countdown" role="status" hidden></div>
       <span id="launch-cue">按住油門</span>
+      <div id="finish-countdown" role="timer" hidden>等待車手衝線　剩 <b>10</b> 秒</div>
       <div id="map-box"><canvas id="map" width="222" height="158" aria-label="賽道小地圖"></canvas><span id="map-name"></span></div>
       <div class="nitro panel">
         <button class="mini-boost" data-drive="mini" aria-label="發動甩尾小噴" title="甩尾小噴" disabled><svg aria-hidden="true"><use href="#mini-flame"/></svg></button>

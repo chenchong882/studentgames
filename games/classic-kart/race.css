@@ -716,6 +716,28 @@ kbd {
   flex: none;
 }
 
+.finish-check {
+  color: #8ff3a8;
+  font-weight: 900;
+  text-shadow: 0 1px 2px #143a27;
+}
+
+#finish-countdown {
+  position: absolute;
+  top: var(--question-top);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 6px;
+  color: white;
+  background: #102a40ec;
+  font-size: clamp(13px,2.6vh,20px);
+  white-space: nowrap;
+}
+
+#finish-countdown b { color: var(--yellow); font-variant-numeric: tabular-nums; }
+body[data-phase="finishing"] :is(#recover,.speedbox,.nitro) { display: none; }
+
 #field-order li.your-row {
   height: calc(var(--row-height) * 1.48);
   padding-left: 0;
@@ -1251,6 +1273,15 @@ body[data-phase="finished"] #modal button:focus-visible { outline-color: #983522
   font: 900 24px Arial;
 }
 
+.result-order {
+  columns: 2;
+  margin: 12px 0 0;
+  padding-left: 2em;
+  line-height: 1.6;
+}
+.result-order li { break-inside: avoid; }
+.result-order .finish-check { color: #24703e; text-shadow: none; }
+
 .dialog .result-perfect {
   color: #216251;
   font-weight: 900;
@@ -1291,17 +1322,20 @@ body[data-phase="finished"] #modal button:focus-visible { outline-color: #983522
   overscroll-behavior: contain;
 }
 
-.result-review li {
-  min-width: 0;
+.result-review button {
+  width: 100%;
+  min-height: 44px;
   padding: 9px 13px;
   border: 1px solid #c5cdca;
   border-radius: 7px;
   background: #fffdf6;
+  text-align: left;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
-.result-review:focus-visible { outline: 2px solid #983522; }
+.result-review button[aria-pressed="true"] { background: #dbf5df; border-color: #398250; color: #19572f; }
+.result-review button[aria-pressed="true"] strong::before { content: '✓ '; }
 
 .result-review-choice {
   display: block;
@@ -1750,20 +1784,20 @@ body.boosting .streaks {
     --dash-width: clamp(100px,21vw,248px);
     --dash-bottom: max(0px,env(safe-area-inset-bottom));
   }
-  body:is([data-phase="countdown"],[data-phase="race"],[data-phase="paused"],[data-phase="finished"]) {
+  body:is([data-phase="countdown"],[data-phase="race"],[data-phase="finishing"],[data-phase="paused"],[data-phase="finished"]) {
     grid-template-rows: calc(44px + env(safe-area-inset-top)) minmax(0,1fr);
   }
-  body:is([data-phase="countdown"],[data-phase="race"],[data-phase="paused"],[data-phase="finished"]) footer {
+  body:is([data-phase="countdown"],[data-phase="race"],[data-phase="finishing"],[data-phase="paused"],[data-phase="finished"]) footer {
     display: none;
   }
   .topbar {
     padding-inline: max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right));
   }
-  body:is([data-phase="countdown"],[data-phase="race"],[data-phase="paused"],[data-phase="finished"]) .topbar {
+  body:is([data-phase="countdown"],[data-phase="race"],[data-phase="finishing"],[data-phase="paused"],[data-phase="finished"]) .topbar {
     padding-top: env(safe-area-inset-top);
     border-bottom-width: 1px;
   }
-  body:is([data-phase="countdown"],[data-phase="race"],[data-phase="paused"],[data-phase="finished"]) .topbar button {
+  body:is([data-phase="countdown"],[data-phase="race"],[data-phase="finishing"],[data-phase="paused"],[data-phase="finished"]) .topbar button {
     width: 44px;
     height: 44px;
   }

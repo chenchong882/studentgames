@@ -4,7 +4,7 @@
   const showFailure = message => { el('fault').textContent = message; el('fault').hidden = false; };
   if (![window.THREE, window.ClassicCourses, window.ClassicLandscapes, window.ClassicExtraWorlds,
         window.ClassicCity, window.ClassicDrive, window.ClassicRivals, window.ClassicKartArt,
-        window.ClassicGates, window.ClassicKartListening, window.GameData, window.WORD_BANK].every(Boolean)) {
+        window.ClassicGates, window.ClassicKartListening, window.RoundReview, window.GameData, window.WORD_BANK].every(Boolean)) {
     showFailure('賽道資料未載入完整，請重新整理。');
     return;
   }
@@ -26,6 +26,8 @@
   scene.add(racers);
   const model = ClassicKartArt.create(racers);
   const LAPS = 3, step = cfg.fixedStep;
+  const finishWait = 10;
+  const activePhases = ['matching', 'countdown', 'race', 'finishing'];
   let totalGates = LAPS * track.gates.length;
   const rivalGroup = new THREE.Group();
   const rivalViews = new Map(), orderRows = new Map();
@@ -259,6 +261,7 @@
   let ctx = null, motor = null, musicGain = null, audioUnlocked = false, questionDucked = false;
   let leaving = false;
   const listening = ClassicKartListening.create({ getContext: () => ctx, setDucked: setQuestionDucked });
+  RoundReview.setAudioContext(() => ctx);
 
   function setQuestionDucked(active) {
     questionDucked = active;
@@ -318,7 +321,7 @@
   function syncAudio() {
     const audible = audioUnlocked && !leaving && !document.hidden && !phoneInPortrait();
     const driving = phase === 'countdown' || phase === 'race';
-    if (audible && (phase === 'grid' || phase === 'matching' || driving)) {
+    if (audible && (phase === 'grid' || activePhases.includes(phase))) {
       playMusic(phase === 'grid' ? lobbyMusic : raceMusic);
     } else {
       GameMusic.pause(music);
@@ -386,8 +389,9 @@
     const beforeGrid = value === 'matching' || (value === 'paused' && beforePause === 'matching');
     el('hud').hidden = onGrid || beforeGrid;
     el('recover').disabled = value !== 'race';
-    el('camera-button').hidden = onGrid || beforeGrid;
-    el('pause').hidden = !['matching', 'countdown', 'race', 'paused'].includes(value);
+    el('camera-button').hidden = onGrid || beforeGrid || playerFinishedAt !== null;
+    el('pause').hidden = !activePhases.includes(value) && value !== 'paused';
+    el('finish-countdown').hidden = value !== 'finishing';
     const showTour = onGrid && courseChoice.value === 'random';
     el('choice-map').hidden = !onGrid || showTour;
     el('footer-english').textContent = showTour ? 'CIRCUIT TOUR' : track.english.toUpperCase();
@@ -471,7 +475,7 @@
 
   function updateOrder() {
     const field = standings(), tied = levelAtStart();
-    const key = (tied ? '=' : '') + field.map(r => r.id).join('/');
+    const key = (tied ? '=' : '') + field.map(r => r.id + (r.finishedAt !== null ? '✓' : '')).join('/');
     if (key === displayedOrder) return;
     displayedOrder = key;
     const list = el('field-order');
@@ -481,7 +485,7 @@
       if (!orderRows.has(driver.id)) {
         const row = el('driver-row').content.firstElementChild.cloneNode(true);
         row.style.setProperty('--driver-color', driver.color);
-        row.lastElementChild.textContent = driver.name;
+        row.querySelector('.driver-name').textContent = driver.name;
         if (driver.id === 'player') {
           row.className = 'your-row';
           row.firstElementChild.id = 'place';
@@ -490,11 +494,13 @@
       }
       const row = orderRows.get(driver.id);
       row.firstElementChild.textContent = tied ? '–' : i + 1;
+      row.querySelector('.finish-check').hidden = driver.finishedAt === null;
       list.append(row);
     }
   }
 
   function resetRace(pose) {
+    RoundReview.reset();
     car = drive.create(pose);
     resetPose();
     projection = track.project(car.x, car.z, 0);
@@ -702,7 +708,7 @@
     const q = deck[index], hit = lane === q.correctLane, selected = q.choices[lane];
     const revealedAnswer = q.picture ? q.answer : null;
     setQuestion(null);
-    records.push({ word: q.answer.word, chinese: q.answer.chinese, picked: selected.word, hit });
+    records.push({ word: q.answer.word, chinese: q.answer.chinese, emoji: q.answer.emoji, picked: selected.word, hit });
     if (hit) {
       correct++;
       const stored = drive.awardQuizNitro(car);
@@ -722,13 +728,22 @@
 
   function solve(dt, wallTime) {
     const previous = projection, from = progress;
+    const watching = phase === 'finishing';
+    if (watching) dt = Math.min(dt, playerFinishedAt + finishWait - elapsed);
     Object.assign(previousPose, { x: car.x, z: car.z, yaw: car.yaw });
-    readInputs(wallTime);
-    if (touchDriving && touchLayout.matches) {
-      Object.assign(touchInputs, inputs);
-      touchInputs.throttle = !inputs.brake;
-      drive.step(car, touchInputs, dt);
-    } else drive.step(car, inputs, dt);
+    if (watching) {
+      // Let the kart roll clear of the stripe without engaging reverse once it stops.
+      const forward = car.vx * Math.sin(car.yaw) - car.vz * Math.cos(car.yaw);
+      if (forward > cfg.lowSpeedCrossover) drive.step(car, { brake: true }, dt);
+      else car.speed = car.vx = car.vz = 0;
+    } else {
+      readInputs(wallTime);
+      if (touchDriving && touchLayout.matches) {
+        Object.assign(touchInputs, inputs);
+        touchInputs.throttle = !inputs.brake;
+        drive.step(car, touchInputs, dt);
+      } else drive.step(car, inputs, dt);
+    }
     projection = track.project(car.x, car.z, previous.s);
     projection = drive.constrainToTrack(car, track, projection, dt);
     let ds = projection.s - previous.s;
@@ -739,6 +754,10 @@
     progress += ds;
     elapsed += dt;
     ClassicRivals.step(rivals, track, car, progress, dt, elapsed);
+    if (watching) {
+      if (elapsed >= playerFinishedAt + finishWait) finish();
+      return;
+    }
     const target = gateIndex < totalGates ? ClassicGates.stationFor(track, gateIndex) : Infinity;
     const remaining = target - progress;
     // Once a question is on screen, braking cannot make it flicker off during approach.
@@ -760,8 +779,14 @@
     if (progress >= track.length * LAPS && gateIndex === totalGates) {
       const fraction = ds > 0 ? clamp((track.length * LAPS - from) / ds, 0, 1) : 1;
       playerFinishedAt = elapsed - dt + fraction * dt;
-      elapsed = playerFinishedAt;
-      finish();
+      clearInputs();
+      setQuestion(null);
+      el('feedback').hidden = true;
+      phaseTo('finishing');
+      // From beyond the stripe the approaching karts and their crossing are both visible.
+      const line = track.sample(0);
+      camera.position.set(line.x + 22 * line.tx - 9 * line.tz, 7, line.z + 22 * line.tz + 9 * line.tx);
+      camera.lookAt(line.x - 9 * line.tx, 1, line.z - 9 * line.tz);
       return;
     }
     if (feedbackTime > 0 && (feedbackTime -= dt) <= 0)
@@ -779,7 +804,7 @@
 
   function confirmRaceAction(label, onConfirm) {
     if (confirmation.open) return;
-    if (['matching', 'countdown', 'race'].includes(phase)) pauseRace();
+    if (activePhases.includes(phase)) pauseRace();
     const title = label + '？';
     const message = phase === 'paused' ? '本場比賽的進度將清除。' :
       phase === 'finished' ? '目前的完賽成績將關閉。' : '';
@@ -842,7 +867,7 @@
   }
 
   function stopRace() {
-    if (['matching', 'countdown', 'race'].includes(phase)) {
+    if (activePhases.includes(phase)) {
       beforePause = phase;
       clearInputs();
       phaseTo('paused');
@@ -899,7 +924,7 @@
     const c = el('dialog-content'), time = document.createElement('div'), timeLabel = document.createElement('span');
     time.className = 'result-time';
     timeLabel.textContent = '完賽時間';
-    time.append(timeLabel, timeText(elapsed));
+    time.append(timeLabel, timeText(playerFinishedAt));
     c.append(time);
     const stats = document.createElement('div');
     stats.className = 'result-stats';
@@ -922,33 +947,75 @@
   function showRaceResult(place) {
     openModal('result', '第 ' + place + ' 名衝線！');
     showRaceStats();
+    const list = document.createElement('ol');
+    list.className = 'result-order';
+    list.setAttribute('aria-label', '最終排名');
+    for (const driver of standings()) {
+      const row = document.createElement('li');
+      row.textContent = driver.name;
+      if (driver.finishedAt !== null) {
+        const check = el('driver-row').content.querySelector('.finish-check').cloneNode(true);
+        check.hidden = false;
+        row.append(' ', check);
+      }
+      list.append(row);
+    }
+    el('dialog-content').append(list);
     confirmableAction(courseChoice.value === 'random' ? '下一場隨機賽' : '重新開始', () => begin(), true).focus();
     confirmableAction('更換比賽設定', returnToGrid);
     confirmableAction('返回遊戲大廳', returnToHub);
   }
 
   function showRaceReview(misses, backToResult) {
-    openModal('review', '複習單字', backToResult);
+    openModal('review', '複習單字');
+    listening.unlock();
+    const missedWords = GameData.uniqueWords(misses);
+    const playMiniGame = missedWords.length > 2;
+    const hint = document.createElement('p');
+    hint.textContent = '點每個單字聽發音，綠色勾勾表示已點過。' +
+      (missedWords.length > 6 ? '點完後，小遊戲會優先練習錯得最多的 6 個字。' : '');
     const list = document.createElement('ol');
     list.className = 'result-review';
-    list.tabIndex = 0;
     list.setAttribute('role', 'list');
     list.setAttribute('aria-label', '本場答錯的單字');
-    for (const miss of misses) {
-      const item = document.createElement('li'), word = document.createElement('strong');
+    const next = action(playMiniGame ? '開始錯字小遊戲' : '完成複習', () => {
+      listening.stop();
+      if (!playMiniGame) {
+        backToResult();
+        return;
+      }
+      for (const record of records) {
+        if (record.hit) RoundReview.correct(record);
+        else RoundReview.wrong(record);
+      }
+      closeModal();
+      RoundReview.show('卡丁車錯字練習', { startWithGame: true, onComplete: backToResult, completeLabel: '查看完賽成績' });
+    }, true);
+    next.disabled = true;
+    let remaining = missedWords.length;
+    for (const miss of missedWords) {
+      const item = document.createElement('li'), card = document.createElement('button'), word = document.createElement('strong');
+      card.type = 'button';
+      card.setAttribute('aria-pressed', 'false');
       word.lang = 'en';
       word.textContent = miss.word;
       const picked = document.createElement('span'), wrongWord = document.createElement('span');
       wrongWord.lang = 'en';
       wrongWord.textContent = miss.picked;
       picked.className = 'result-review-choice';
-      picked.append('你選了 ', wrongWord);
-      item.append(word, ' ＝ ' + miss.chinese, picked);
+      picked.append('曾選過 ', wrongWord);
+      card.append(word, ' ＝ ' + miss.chinese, picked);
+      card.onclick = () => {
+        listening.play(miss.word);
+        if (card.getAttribute('aria-pressed') === 'true') return;
+        card.setAttribute('aria-pressed', 'true');
+        next.disabled = --remaining > 0;
+      };
+      item.append(card);
       list.append(item);
     }
-    el('dialog-content').append(list);
-    action('完成複習', backToResult, true);
-    list.focus({ preventScroll: true });
+    el('dialog-content').append(hint, list);
+    list.querySelector('button').focus({ preventScroll: true });
   }
 
   function finish() {
@@ -1076,7 +1143,7 @@
   });
 
   function away() {
-    if (['matching', 'race', 'countdown'].includes(phase)) pauseRace();
+    if (activePhases.includes(phase)) pauseRace();
     clearInputs();
   }
 
@@ -1296,7 +1363,9 @@
     updateOrder();
     updateSpeed(car.speed * 3.6);
     updateNitro();
-    el('time').textContent = timeText(elapsed);
+    el('time').textContent = timeText(playerFinishedAt ?? elapsed);
+    if (phase === 'finishing')
+      el('finish-countdown').firstElementChild.textContent = Math.ceil(playerFinishedAt + finishWait - elapsed);
     el('lap').textContent = clamp(Math.floor(progress / track.length) + 1, 1, LAPS);
     el('hits').textContent = correct;
     el('misses').textContent = records.length - correct;
@@ -1354,7 +1423,7 @@
     last = now;
     if (document.hidden || phoneInPortrait())
       return;
-    const moving = ['race', 'countdown', 'matching'].includes(phase);
+    const moving = activePhases.includes(phase);
     if (!moving && !dirty)
       return;
     if (moving && raw > 0) {
@@ -1388,9 +1457,9 @@
         accum = 0;
       }
     }
-    else if (phase === 'race') {
+    else if (phase === 'race' || phase === 'finishing') {
       accum += dt;
-      while (accum >= step && phase === 'race') {
+      while (accum >= step && (phase === 'race' || phase === 'finishing')) {
         solve(step, now - (accum - step) * 1000);
         accum -= step;
       }
@@ -1412,7 +1481,7 @@
         ClassicKartArt.updateRival(view.model, view.pose, moving ? dt : 0);
       }
       const gridView = 1 - clamp(elapsed / cfg.gridViewSeconds, 0, 1);
-      drive.camera(camera, renderCar, dt, cameraMode, false, gridView);
+      if (playerFinishedAt === null) drive.camera(camera, renderCar, dt, cameraMode, false, gridView);
       hudAge += dt;
       if (hudAge >= .04 || dirty) {
         hud();

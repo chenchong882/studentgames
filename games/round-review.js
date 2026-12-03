@@ -594,7 +594,7 @@
       showCompletion('複習完成！','這次的 '+selected.length+' 個單字都練過了，獲得一顆複習完成星！',options.completeLabel||'確認，收下完成星',finish,true);
     }
     if(host)host.replaceChildren(modal);else document.body.appendChild(modal);
-    overview();
+    if(options.startWithGame&&plan.length)startStage();else overview();
   }
   window.RoundReview={
     setAudioContext(getter){getAudioContext=getter;},
