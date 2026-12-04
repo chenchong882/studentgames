@@ -381,3 +381,10 @@ body .sg-setup [hidden] { display:none !important; }
 body .sg-start-screen { touch-action:pan-y; }
 body .sg-setup .sg-advanced button { min-height:44px; }
 body[data-sg-game="runner"] #combo { right:72px; }
+
+.sg-voice-controls { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:flex-end; }
+.sg-voice-controls label { display:grid; gap:4px; color:inherit; font-size:14px; }
+.sg-voice-controls select { max-width:100%; min-height:44px; padding:6px 8px; border:1px solid #63738d; border-radius:8px; background:#172237; color:#fff; font:inherit; }
+.sg-voice-controls select:disabled { opacity:.6; }
+.sg-voice-picker summary { cursor:pointer; }
+.sg-voice-picker :focus-visible { outline:2px solid #ffe18a; outline-offset:3px; }

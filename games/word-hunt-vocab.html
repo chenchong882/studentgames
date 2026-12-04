@@ -100,12 +100,13 @@
         }
 
 </style>
-    <link rel="stylesheet" href="game-menu-ui.css">
+    <link rel="stylesheet" href="game-menu-ui.css?v=question-voice">
 <script src="lesson-data.js"></script>
-<script src="game-setup.js"></script>
+<script src="game-setup.js?v=question-voice"></script>
 <script src="game-runtime.js"></script>
 <script src="../data/word-audio-manifest.js"></script>
-<script src="word-audio.js?v=multitouch-replay"></script>
+<script src="../data/word-audio-profiles.js"></script>
+<script src="word-audio.js?v=question-voice"></script>
 </head>
 <body>
     <main class="shell">
@@ -253,80 +254,19 @@
         let choosePromptTimeoutId = null;
         let hintsRemaining = MAX_HINTS;
         let selectedHintWord = null;
-        const speech = 'speechSynthesis' in window ? window.speechSynthesis : null;
-        let englishVoice = null;
-        let activeUtterance = null;
-        let activeSpeechCard = null;
-        let speechPrimed = false;
-
-        function primeWordSpeech() {
-            if (speechPrimed || !speech) return;
-            try {
-                if (!speech.speaking && !speech.pending) {
-                    const warm = new SpeechSynthesisUtterance(' ');
-                    warm.lang = 'en-US'; warm.volume = 0; speech.speak(warm);
-                }
-                speechPrimed = true;
-            } catch (e) {}
-        }
-
-        function cacheEnglishVoice() {
-            if (!speech) return;
-            const voices = speech.getVoices();
-            englishVoice = voices.find((voice) => /^en-US$/i.test(voice.lang)) || voices.find((voice) => /^en\b/i.test(voice.lang)) || null;
-        }
-
-        function stopWordSpeech() {
-            if (window.WordAudio) WordAudio.stop();
-            if (speech && (speech.speaking || speech.pending)) speech.cancel();
-            activeSpeechCard?.classList.remove('speaking');
-            activeSpeechCard = null;
-            activeUtterance = null;
-        }
-
-        function speakWord(word, card, fallbackOnly) {
-            if (!fallbackOnly && window.WordAudio) {
-                stopWordSpeech();
-                const recorded = WordAudio.play(word, {
-                    fallback: () => speakWord(word, card, true),
-                    onend: () => {
-                        if (activeSpeechCard === card) {
-                            card.classList.remove('speaking');
-                            activeSpeechCard = null;
-                        }
-                    }
-                });
-                if (recorded) {
-                    primeWordSpeech();
-                    if (WordAudio.isPlaying()) {
-                        activeSpeechCard = card;
-                        card.classList.add('speaking');
-                    }
-                    return;
-                }
-            }
-            if (!speech || typeof SpeechSynthesisUtterance === 'undefined') {
-                setFeedback('這台裝置不支援單字發音。', 'bad');
-                return;
-            }
-            if (speech.speaking || speech.pending) speech.cancel();
-            activeSpeechCard?.classList.remove('speaking');
-            const utterance = new SpeechSynthesisUtterance(word.toLowerCase());
-            utterance.lang = 'en-US';
-            utterance.rate = .88;
-            if (englishVoice) utterance.voice = englishVoice;
-            const clearSpeechState = () => {
-                if (activeUtterance !== utterance) return;
-                card.classList.remove('speaking');
-                activeSpeechCard = null;
-                activeUtterance = null;
+        function speakWord(word, card) {
+            const options = {
+                onActive: active => card.classList.toggle('speaking', active),
+                onend: reason => { if (reason === 'error') setFeedback('單字發音無法播放。', 'bad'); }
             };
-            utterance.onend = clearSpeechState;
-            utterance.onerror = clearSpeechState;
-            activeUtterance = utterance;
-            activeSpeechCard = card;
-            card.classList.add('speaking');
-            speech.speak(utterance);
+            if (foundWords.has(word)) {
+                WordAudio.play(word, options);
+            } else {
+                WordAudio.question(word, {
+                    ...options,
+                    isCurrent: () => !paused && timerId !== null && selectedHintWord === word && !foundWords.has(word)
+                });
+            }
         }
 
         function randomLetter() {
@@ -409,6 +349,7 @@
                 speaker.textContent = '🔊';
                 card.append(speaker);
                 WordAudio.bindReplay(card, () => {
+                    if (paused || timerId === null) return;
                     if (!foundWords.has(item.word)) {
                         clearChoosePrompt();
                         selectedHintWord = item.word;
@@ -554,7 +495,10 @@
             foundCard.classList.add('found');
             foundCard.classList.remove('selected');
             foundCard.setAttribute('aria-pressed', 'false');
-            if (selectedHintWord === placement.word) selectedHintWord = null;
+            if (selectedHintWord === placement.word) {
+                selectedHintWord = null;
+                WordAudio.stop();
+            }
             const from = cellCenter(startCell.row, startCell.col);
             const to = cellCenter(activeSelection.row, activeSelection.col);
             activeLine.setAttribute('stroke', CORRECT_COLOR);
@@ -728,7 +672,7 @@
 
         function pauseGame() {
             if (paused || timerId === null) return;
-            stopWordSpeech();
+            WordAudio.stop();
             paused = true;
             hintOverlay.hidden = true;
             onPointerCancel();
@@ -744,10 +688,12 @@
             pauseOverlay.hidden = true;
             grid.classList.remove('locked');
             startTimer();
+            const card = [...wordList.children].find(button => button.dataset.word === selectedHintWord);
+            if (card) speakWord(selectedHintWord, card);
         }
 
         function beginLevel(index) {
-            stopWordSpeech();
+            WordAudio.stop();
             const setup=document.querySelector(".sg-setup"); if(setup)setup.hidden=true;
             levelIndex = index;
             paused = false;
@@ -770,7 +716,7 @@
         }
 
         function finishLevel() {
-            stopWordSpeech();
+            WordAudio.stop();
             stopTimer();
             clearHint();
             hintOverlay.hidden = true;
@@ -837,7 +783,7 @@
             hintsRemaining = MAX_HINTS;
             selectedHintWord = null;
             beginLevel(0);
-            primeWordSpeech();
+            WordAudio.unlock();
         }
 
         function applyWordHuntData(data) {
@@ -925,10 +871,6 @@
         window.addEventListener('message', (event) => {
             if (event.data?.type === 'WORD_HUNT_DATA') applyWordHuntData(event.data.payload);
         });
-        if (speech) {
-            cacheEnglishVoice();
-            speech.addEventListener('voiceschanged', cacheEnglishVoice);
-        }
         dialogButton.onclick = startNewRun;
         const initialData = readHashData();
         if (initialData) applyWordHuntData(initialData);

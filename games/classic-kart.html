@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#122b42">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23fb543e'/%3E%3Cpath d='m7 26 5-20h14l-2 10H10' stroke='%23fff8dd' stroke-width='3' fill='none'/%3E%3C/svg%3E">
   <title>單字巡迴賽｜Classic Kart Racing English</title>
-  <link rel="stylesheet" href="./classic-kart/race.css?v=finish-rules">
+  <link rel="stylesheet" href="./classic-kart/race.css?v=finish-rules-question-voice">
   <link rel="stylesheet" href="./game-orientation.css">
   <script src="./game-orientation.js?v=race-confirm"></script>
   <script defer src="./classic-kart/vendor/three.r160.min.js"></script>
@@ -22,11 +22,12 @@
   <script defer src="./classic-kart/kart.js"></script>
   <script defer src="./classic-kart/gates.js"></script>
   <script defer src="../data/word-audio-manifest.js"></script>
-  <script defer src="./word-audio.js?v=multitouch-replay"></script>
-  <script defer src="./round-review.js"></script>
-  <script defer src="./background-music.js"></script>
-  <script defer src="./classic-kart/listening.js"></script>
-  <script defer src="./classic-kart/race.js?v=finish-rules"></script>
+  <script defer src="../data/word-audio-profiles.js"></script>
+  <script defer src="./word-audio.js?v=question-voice"></script>
+  <script defer src="./round-review.js?v=question-voice"></script>
+  <script defer src="./background-music.js?v=question-voice"></script>
+  <script defer src="./classic-kart/listening.js?v=question-voice"></script>
+  <script defer src="./classic-kart/race.js?v=finish-rules-question-voice"></script>
 </head>
 <body data-phase="grid">
   <audio id="race-music" src="../assets/music/Online Game Lobby Theme.mp3" preload="none" loop></audio>
@@ -109,6 +110,7 @@
         </fieldset>
         <p id="question-mode-note" hidden>聽音選圖需要至少 3 個可辨識圖案。</p>
       </div>
+      <div id="voice-picker"></div>
       <label class="course-choice" for="course-choice">賽道 <select id="course-choice"><option value="random">隨機抽賽道</option></select><canvas id="choice-map" width="222" height="158" aria-hidden="true" hidden></canvas></label>
       <button class="primary" id="start" disabled>準備賽道中…</button>
       <p class="launch-tip"><span class="launch-key">倒數到 <b>1</b>，按住油門衝刺起跑。</span><span class="launch-touch">看到 <b>GO!</b> 時，點右下「衝刺」起跑。</span></p>

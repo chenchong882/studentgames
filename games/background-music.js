@@ -5,6 +5,35 @@ window.GameMusic = (() => {
   let pending = null;
   let rejected = false;
   let leaving = false;
+  let voiceActive = false;
+  let voiceNeedsSilence = false;
+  let mutedMusic = null;
+  let previousMute = false;
+
+  function syncMute() {
+    const next = voiceActive ? music : null;
+    if (next === mutedMusic) return;
+    if (mutedMusic) mutedMusic.muted = previousMute;
+    mutedMusic = next;
+    if (mutedMusic) {
+      previousMute = mutedMusic.muted;
+      mutedMusic.muted = true;
+    }
+  }
+
+  function setVoiceActive(on, pauseForSpeech = false) {
+    const wasPausedForSpeech = voiceNeedsSilence;
+    voiceActive = on;
+    voiceNeedsSilence = on && pauseForSpeech;
+    syncMute();
+    if (voiceNeedsSilence && !wasPausedForSpeech && music) {
+      // iOS system speech needs the audio session. Keep the game's retry intent.
+      pending = null;
+      if (!music.paused) music.pause();
+    } else if (wasPausedForSpeech && !voiceNeedsSilence && active) {
+      play(active);
+    }
+  }
 
   function play(audio) {
     if (leaving || document.hidden) return;
@@ -14,6 +43,8 @@ window.GameMusic = (() => {
       pending = null;
       rejected = false;
     }
+    syncMute();
+    if (voiceNeedsSilence) return;
     if (pending || (!audio.paused && !audio.error && !rejected)) return;
     if (audio.error) audio.load();
     rejected = false;
@@ -71,5 +102,5 @@ window.GameMusic = (() => {
   window.addEventListener('pagehide', stopForNavigation);
   window.addEventListener('pageshow', () => { leaving = false; }, true);
 
-  return { play, pause, cancelRetry, leave };
+  return { play, pause, cancelRetry, leave, setVoiceActive };
 })();

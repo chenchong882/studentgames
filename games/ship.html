@@ -360,13 +360,13 @@
     #btn-row { margin-top:3px; }
   }
 </style>
-<link rel="stylesheet" href="game-menu-ui.css">
+<link rel="stylesheet" href="game-menu-ui.css?v=question-voice">
 <link rel="stylesheet" href="game-orientation.css">
 <script src="game-orientation.js"></script>
 <script src="lesson-data.js"></script>
-<script src="game-setup.js"></script>
+<script src="game-setup.js?v=question-voice"></script>
 <script src="game-runtime.js"></script>
-<script src="background-music.js"></script>
+<script src="background-music.js?v=question-voice"></script>
 </head>
 <body>
 <div id="game-wrap">
@@ -473,12 +473,13 @@
 </div>
 
 <script src="../data/word-audio-manifest.js"></script>
-<script src="word-audio.js"></script>
+<script src="../data/word-audio-profiles.js"></script>
+<script src="word-audio.js?v=question-voice"></script>
 <script src="word-example.js"></script>
 <script src="../data/reading-examples.js"></script>
 <script src="../data/cloze-options.js"></script>
 <script src="cloze-bank.js"></script>
-<script src="round-review.js"></script>
+<script src="round-review.js?v=question-voice"></script>
 <script>
 "use strict";
 
@@ -631,7 +632,7 @@ function renderSkyChips(title, chips, special) {
       el.title = "重聽發音";
       const replay = () => {
         if (game.state === "playing" && !game.roundEnding && !game.boss?.waveEnding && !game.boss?.landed) {
-          speakWord(audioWord);
+          WordAudio.replay(audioWord);
         }
       };
       if (window.WordAudio) WordAudio.bindReplay(el, replay);
@@ -658,7 +659,7 @@ function fadeBgm(to,ms,onDone){
 function startBgm(){
   const a=ensureBgmAudio(); a.volume=0;
   GameMusic.play(a);
-  fadeBgm(0.7,800);
+  fadeBgm(0.22,800);
 }
 function stopBgm(){
   if(!bgmAudio)return;
@@ -671,7 +672,7 @@ let actx = null;
 RoundReview.setAudioContext(()=>actx);
 function audio() {
   if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
-  if (actx.state === "suspended") actx.resume();
+  if (actx.state === "suspended" && !WordAudio.holdsContext()) actx.resume();
   return actx;
 }
 function playNoise(dur, freq, vol) {
@@ -711,34 +712,22 @@ const sfx = {
   clang:   () => { playTone(1250, 0.08, 0.3, "square"); playNoise(0.14, 3200, 0.2); setTimeout(() => playTone(340, 0.22, 0.28, "triangle"), 60); },
 };
 
-/* ════════════════ 單字發音（Web Speech） ════════════════
-   iOS 兩大地雷修法：1) 第一次 speak 由真實模式按鈕 click 解鎖（startGame 內 unlockSpeech）；
-   2) 唸字時 suspend AudioContext 讓出 iOS 音訊工作階段，onend/onerror resume，
-      世代 token 防連續換題 race＋setTimeout 安全網。BGM 走 HTMLAudio 不受影響。 */
-let _speakGen = 0;
-function speakWord(word,fallbackOnly){
-  if(!fallbackOnly&&window.WordAudio&&WordAudio.play(word,{fallback:()=>speakWord(word,true)}))return;
-  if(!('speechSynthesis' in window) || !word) return;
-  const gen = ++_speakGen;
-  try{
-    const synth = window.speechSynthesis;
-    if(synth.speaking || synth.pending) synth.cancel();   // Safari：只在說話中才 cancel，避免吞音
-    const u = new SpeechSynthesisUtterance(String(word).toLowerCase());
-    u.lang = 'en-US'; u.rate = 0.85;
-    const resume = ()=>{
-      if(gen !== _speakGen) return;
-      try{ if(actx && actx.state === 'suspended') actx.resume(); }catch(e){}
-    };
-    try{ if(actx && actx.state === 'running') actx.suspend(); }catch(e){}
-    u.onend = resume; u.onerror = resume;
-    setTimeout(resume, 4000);   // 安全網：事件沒回來也要恢復音效
-    synth.speak(u);
-  }catch(e){}
-}
-function unlockSpeech(){
-  if(window.WordAudio)WordAudio.unlock();
-  if(!('speechSynthesis' in window)) return;
-  try{ const u = new SpeechSynthesisUtterance(' '); u.lang = 'en-US'; u.volume = 0; window.speechSynthesis.speak(u); }catch(e){}
+function speakShipQuestion(){
+  if (game.state !== "playing" || game.roundEnding) return;
+  const boss = game.boss;
+  if (boss) {
+    const clue = boss.clue;
+    if (!clue || boss.waveEnding || boss.landed) return;
+    WordAudio.question(clue.word, {isCurrent: () =>
+      game.state === "playing" && game.boss === boss && boss.clue === clue && !boss.waveEnding && !boss.landed
+    });
+  } else if (game.qType === "en2pic" || game.qType === "en2cn") {
+    const target = game.target;
+    const type = game.qType;
+    WordAudio.question(target.word.word, {isCurrent: () =>
+      game.state === "playing" && !game.boss && !game.roundEnding && game.target === target && game.qType === type
+    });
+  }
 }
 
 /* ════════════════ 三模式共用判定 ════════════════ */
@@ -901,24 +890,15 @@ function updateQuestionUI() {
     // 圖片題：題目顯示英文＋自動發音（發音失效時看字仍可作答），船身掛 emoji
     title = "聽發音，擊沉掛著正確圖片的船";
     chips = [{ text: `🔊 ${t.word.word}`, audioWord: t.word.word }];
-    speakWord(t.word.word);
-    const questionType = game.qType;
-    afterGameTime(() => {
-      if (game.state === "playing" && !game.boss && !game.roundEnding && game.target === t && game.qType === questionType && !(window.WordAudio && WordAudio.isPlaying())) speakWord(t.word.word);
-    }, 3000);
   } else if (game.qType === "en2cn") {
     title = "擊沉「中文意思」正確的船";
     chips = [{ text: `🔊 ${t.word.word}（${t.word.pos}）`, audioWord: t.word.word }];
-    speakWord(t.word.word);
-    const questionType = game.qType;
-    afterGameTime(() => {
-      if (game.state === "playing" && !game.boss && !game.roundEnding && game.target === t && game.qType === questionType && !(window.WordAudio && WordAudio.isPlaying())) speakWord(t.word.word);
-    }, 3000);
   } else {
     title = `擊沉符合條件的船（${t.word.pos}）`;
     chips = [`📖 意思：${t.word.meaning}`];
   }
   renderSkyChips(title, chips, false);
+  speakShipQuestion();
   $("conditions").innerHTML = "";   // 重點已移到上方，底部不再重複
 }
 
@@ -1040,6 +1020,7 @@ function resolveImpact(x, y, fxX, fxY, fromBurst) {
   hit.sinking = 0.001;
 
   if (hit.isTarget) {
+    WordAudio.stop();
     RoundReview.correct();
     game.combo++;
     game.maxCombo = Math.max(game.maxCombo, game.combo);
@@ -1085,6 +1066,7 @@ function resolveImpact(x, y, fxX, fxY, fromBurst) {
 function targetEscaped(reason) {
   if (game.roundEnding) return;   // timer 卡在 0 時，擋掉每幀重複觸發（toast 狂跳、命狂掉的元兇）
   game.roundEnding = true;
+  WordAudio.stop();
   RoundReview.unanswered();
   game.lastRoundWon = false;
   game.score = Math.max(0, game.score - 50);
@@ -1179,6 +1161,7 @@ function togglePause() {
     startBgm();
     $("pause-screen").classList.add("hidden");
     lastT = performance.now();   // 避免恢復時 dt 暴衝
+    speakShipQuestion();
   }
 }
 function backToMenu() {
@@ -1211,6 +1194,7 @@ function showLevelBanner(lv) {
 function enemyCounterFire() {
   if (game.roundEnding) return;
   game.roundEnding = true;
+  WordAudio.stop();
   game.threatPhase = "fired";
   game.threatT = 0;       // 保留短暫槍口火光，之後狙擊手立刻消失
   game.lastRoundWon = false;
@@ -1290,7 +1274,7 @@ function monsterAttack(m) {
   dmgIndicatorAt(project(m.x, m.z).sx);   // 受擊方向小圓弧
   showToast("🦑 被海怪襲擊！-1 💔", "#ff6b6b");
   updateHUD();
-  if (game.lives <= 0) { game.roundEnding = true; game.fireLock = true; afterGameTime(gameOver, 1000); }
+  if (game.lives <= 0) { WordAudio.stop(); game.roundEnding = true; game.fireLock = true; afterGameTime(gameOver, 1000); }
 }
 function monsterScreen(m) {
   const p = project(m.x, m.z);
@@ -1570,10 +1554,7 @@ function spawnBossWave() {
     { text: "🛡️ 魔王本體打不壞", cls: "special" }
   );
   renderSkyChips(picture ? "聽發音，擊落掛著正確圖片的護衛艦" : "擊落符合意思的護衛艦", chips, false);
-  speakWord(targetWord.word);
-  afterGameTime(() => {
-    if (game.state === "playing" && game.boss === b && b.clue === targetWord && !game.roundEnding && !(window.WordAudio && WordAudio.isPlaying())) speakWord(targetWord.word);
-  }, 3000);
+  speakShipQuestion();
   skyQ.classList.remove("hidden");
 }
 
@@ -1615,6 +1596,7 @@ function resolveBossImpact(x, y, fxX, fxY) {
   hit.sinking = 0.001;
 
   if (hit.isTarget) {
+    WordAudio.stop();
     RoundReview.correct();
     b.waveEnding = true;
     b.hp--;
@@ -1685,6 +1667,7 @@ function updateBoss(dt) {
     b.z -= b.speed * dt;
     if (b.z <= SHORE_Z) {
       b.z = SHORE_Z; b.landed = true;
+      WordAudio.stop();
       sfx.bad();
       showToast("🚢 魔王突破防線！", "#ff8a80");
       game.fireLock = true;
@@ -1747,7 +1730,7 @@ function startGame(difficulty) {
   if (GameOrientation.blocked() || !GameData.ready()) return;
   startBgm();
   gameActions = [];
-  unlockSpeech();   // 真實按鈕點擊：解鎖 iOS 發音
+  WordAudio.unlock();   // 真實按鈕點擊：解鎖 iOS 發音
   RoundReview.reset();
   audio();
   let diff = difficulty || game.difficulty || "hard";

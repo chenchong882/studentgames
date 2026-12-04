@@ -280,11 +280,11 @@ body.battle-active #boss-banner > div > div { min-width:40px; }
 }
 
 </style>
-<link rel="stylesheet" href="game-menu-ui.css">
+<link rel="stylesheet" href="game-menu-ui.css?v=question-voice">
 <script src="lesson-data.js"></script>
-<script src="game-setup.js"></script>
+<script src="game-setup.js?v=question-voice"></script>
 <script src="game-runtime.js"></script>
-<script src="background-music.js"></script>
+<script src="background-music.js?v=question-voice"></script>
 </head>
 <body>
 <button id="battle-pause-btn" type="button" aria-label="暫停">⏸</button>
@@ -446,12 +446,13 @@ body.battle-active #boss-banner > div > div { min-width:40px; }
 </div>
 
 <script src="../data/word-audio-manifest.js"></script>
-<script src="word-audio.js?v=multitouch-replay"></script>
+<script src="../data/word-audio-profiles.js"></script>
+<script src="word-audio.js?v=question-voice"></script>
 <script src="word-example.js"></script>
 <script src="../data/reading-examples.js"></script>
 <script src="../data/cloze-options.js"></script>
 <script src="cloze-bank.js"></script>
-<script src="round-review.js"></script>
+<script src="round-review.js?v=question-voice"></script>
 <script>
 const BASE_CONFIG = {
   durationSec: 150,
@@ -780,7 +781,7 @@ function fadeBgm(to,ms,onDone){
 function startBgm(){
   const a=ensureBgmAudio(); a.volume=0;
   GameMusic.play(a);
-  fadeBgm(0.7,800);
+  fadeBgm(0.22,800);
 }
 function stopBgm(){
   if(!bgmAudio)return;
@@ -789,12 +790,11 @@ function stopBgm(){
 }
 
 let audioCtx = null;
-let speechHoldsAudio = false;
 RoundReview.setAudioContext(()=>audioCtx);
 const soundGate = {};
 
 function getAudioCtx(){
-  if(speechHoldsAudio) return null;
+  if(WordAudio.holdsContext()) return null;
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if(!Ctx) return null;
   if(!audioCtx) audioCtx = new Ctx();
@@ -887,67 +887,6 @@ function playSound(type, throttleMs=0){
       tone(330, 330, .18, 'triangle', .03, .12);
     }
   } catch(e) {}
-}
-
-/* ── 單字發音（Web Speech）──
-   iOS 兩大地雷修法：1) 第一次 speak 由真實按鈕點擊解鎖（startGame 內 unlockSpeech）；
-   2) 唸字時 suspend AudioContext 讓出 iOS 音訊工作階段，onend/onerror 時 resume，
-      世代 token 防連續換題 race＋setTimeout 安全網。BGM 走 HTMLAudio 不受影響。 */
-let _voices = [];
-function _loadVoices(){ try{ _voices = window.speechSynthesis.getVoices() || []; }catch(e){} }
-if('speechSynthesis' in window){ _loadVoices(); window.speechSynthesis.onvoiceschanged = _loadVoices; }
-function _pickEnVoice(){
-  return _voices.find(v=>/^en[-_]?US/i.test(v.lang)) || _voices.find(v=>/^en/i.test(v.lang)) || null;
-}
-const _iosSpeech = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-let _speakGen = 0;
-let _speechTimer = 0;
-function restoreBattleAudio(){
-  clearTimeout(_speechTimer);
-  _speechTimer = 0;
-  if(!speechHoldsAudio) return;
-  speechHoldsAudio = false;
-  if(audioCtx && audioCtx.state !== 'closed') audioCtx.resume().catch(()=>{});
-}
-function stopWordAudio(){
-  ++_speakGen;
-  const synth = window.speechSynthesis;
-  if(window.WordAudio) WordAudio.stop();
-  else if(synth && (synth.speaking || synth.pending)) synth.cancel();
-  restoreBattleAudio();
-}
-function speakWord(word,fallbackOnly){
-  if(!word) return;
-  const gen = ++_speakGen;
-  const resume = () => { if(gen === _speakGen) restoreBattleAudio(); };
-  if(!fallbackOnly && window.WordAudio && WordAudio.play(word,{
-    fallback:()=>{ if(gen === _speakGen) speakWord(word,true); }
-  })){
-    resume();
-    return;
-  }
-  if(!('speechSynthesis' in window)) return;
-  try{
-    const synth = window.speechSynthesis;
-    if(synth.speaking || synth.pending) synth.cancel();   // Safari：只在說話中才 cancel，避免吞音
-    const u = new SpeechSynthesisUtterance(String(word));
-    const v = _pickEnVoice(); if(v) u.voice = v;
-    u.lang = 'en-US'; u.rate = .85;
-    if(_iosSpeech){
-      speechHoldsAudio = true;
-      if(audioCtx && audioCtx.suspend) audioCtx.suspend().catch(()=>{});
-      u.onend = resume; u.onerror = resume;
-      clearTimeout(_speechTimer);
-      _speechTimer = setTimeout(resume, 4000);   // 事件沒回來也能恢復音效
-    }
-    synth.speak(u);
-  }catch(e){ resume(); }
-}
-function unlockSpeech(){
-  if(window.WordAudio)WordAudio.unlock();
-  if(!('speechSynthesis' in window)) return;
-  try{ const u = new SpeechSynthesisUtterance(' '); u.lang = 'en-US'; u.volume = 0; window.speechSynthesis.speak(u); }catch(e){}
 }
 
 function shuffle(arr){
@@ -1307,7 +1246,7 @@ function applyEliteAbility(attacker, target, now){
 function startGame(){
   if (!GameData.ready()) return;
   startBgm();
-  unlockSpeech();   // iOS：趁真實按鈕點擊解鎖語音
+  WordAudio.unlock();
   getAudioCtx();
   clampMode();
   buildVocabByMode();   // 套用本局模式與全圖檔開關的題型組合
@@ -1863,7 +1802,7 @@ function getTimedResult(){
 }
 
 function showStartScreen(){
-  stopWordAudio();
+  WordAudio.stop();
   paused = false;
   if(state) state.phase = 'menu';
   stopBgm();
@@ -1963,7 +1902,7 @@ function drawBattleFrame(now){
 /* ── 暫停 / 玩法說明 ── */
 function pauseGame(){
   if(paused || !state || state.phase !== 'playing') return;
-  stopWordAudio();
+  WordAudio.stop();
   paused = true;
   pauseStart = Date.now();
   stopBgm();
@@ -1988,7 +1927,7 @@ function resumeGame(){
     for(const label of state.floats) label.born += gap;
   }
   lastTime = performance.now();
-  if(state && state.phase === 'playing') startBgm();
+  if(state && state.phase === 'playing'){ startBgm(); speakBattleQuestion(); }
 }
 function togglePause(){ paused ? resumeGame() : pauseGame(); }
 
@@ -2221,13 +2160,20 @@ const questionText = document.getElementById('question-text');
 const questionReplay = document.getElementById('question-replay');
 const questionWord = document.getElementById('question-word');
 WordAudio.bindReplay(questionReplay, () => {
-  if(paused || !state || state.phase !== 'playing' || questionReplay.hidden) return;
-  speakWord(currentQuestion.audio);
+  if(paused || state?.phase !== 'playing' || state.quizLocked || questionReplay.hidden) return;
+  WordAudio.replay(currentQuestion.audio);
 });
+function speakBattleQuestion(){
+  if(questionReplay.hidden || state.quizLocked) return;
+  const question = currentQuestion;
+  WordAudio.question(question.audio, {isCurrent: () =>
+    state?.phase === 'playing' && !paused && !state.quizLocked && currentQuestion === question
+  });
+}
 
 function loadQuestion(){
   if(!state || state.phase !== 'playing') return;
-  stopWordAudio();
+  WordAudio.stop();
   currentQuestion = getNextQuestion();
   const reviewWord=currentQuestion.type!=='文法選擇題'&&wordPool.find(w=>w.word===currentQuestion.audio);
   RoundReview.begin(reviewWord
@@ -2268,13 +2214,13 @@ function loadQuestion(){
   fb.textContent = '';
   fb.className = '';
   state.quizLocked = false;
-  // 圖片題（看字選圖片）：同時顯示英文字＋唸發音，發音失效時看字仍可作答
-  if(currentQuestion.bigOpts && currentQuestion.audio) speakWord(currentQuestion.audio);
+  speakBattleQuestion();
 }
 
 function checkAnswer(chosen, btn){
   if(!state || paused || state.quizLocked || state.phase !== 'playing') return;
   state.quizLocked = true;
+  WordAudio.stop();
   const btns = document.querySelectorAll('.opt-btn');
   btns.forEach(b => b.onclick = null);
   const isGrammar = isPowerQuestion(currentQuestion);
@@ -2390,7 +2336,7 @@ function winStars(){
 }
 
 function endGame(result, winType){
-  stopWordAudio();
+  WordAudio.stop();
   stopBgm();
   const isWin = result === 'win';
   const isFinal = state.stageIndex === STAGES.length-1;
