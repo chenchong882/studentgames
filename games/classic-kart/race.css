@@ -723,15 +723,12 @@ kbd {
 }
 
 #finish-countdown {
-  position: absolute;
-  top: var(--question-top);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 6px 12px;
+  display: inline-block;
+  margin-right: 5px;
+  padding: 3px 7px;
   border-radius: 6px;
-  color: white;
   background: #102a40ec;
-  font-size: clamp(13px,2.6vh,20px);
+  font: 750 clamp(13px,2.6vh,20px)/1.1 Barlow,Arial,sans-serif;
   white-space: nowrap;
 }
 

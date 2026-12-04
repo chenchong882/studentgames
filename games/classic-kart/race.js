@@ -33,7 +33,8 @@
   const rivalViews = new Map(), orderRows = new Map();
   racers.add(rivalGroup);
   rivalGroup.visible = false;
-  let rivals = [], playerFinishedAt = null, displayedOrder = '';
+  let rivals = [], displayedOrder = '';
+  let playerFinishedAt = null, finishDeadline = null;
   const difficultyNames = { normal: '普通', hard: '困難' };
   const courseChoice = el('course-choice');
   for (const course of tracks) courseChoice.add(new Option(course.name, course.id));
@@ -389,9 +390,8 @@
     const beforeGrid = value === 'matching' || (value === 'paused' && beforePause === 'matching');
     el('hud').hidden = onGrid || beforeGrid;
     el('recover').disabled = value !== 'race';
-    el('camera-button').hidden = onGrid || beforeGrid || playerFinishedAt !== null;
+    el('camera-button').hidden = onGrid || beforeGrid || value === 'finished' || playerFinishedAt !== null;
     el('pause').hidden = !activePhases.includes(value) && value !== 'paused';
-    el('finish-countdown').hidden = value !== 'finishing';
     const showTour = onGrid && courseChoice.value === 'random';
     el('choice-map').hidden = !onGrid || showTour;
     el('footer-english').textContent = showTour ? 'CIRCUIT TOUR' : track.english.toUpperCase();
@@ -456,7 +456,6 @@
     rivals = ClassicRivals.create(track, LAPS, difficulty);
     for (const view of rivalViews.values()) view.model.root.visible = false;
     el('field-order').replaceChildren();
-    playerFinishedAt = null;
     displayedOrder = '';
   }
 
@@ -506,6 +505,7 @@
     projection = track.project(car.x, car.z, 0);
     gateIndex = 0;
     progress = elapsed = correct = 0;
+    playerFinishedAt = finishDeadline = null;
     launchUsed = false;
     feedbackTime = goTime = 0;
     el('feedback').hidden = true;
@@ -518,7 +518,6 @@
     phaseTo('grid');
     resetRace(track.sample(0));
     rivals = [];
-    playerFinishedAt = null;
     track.gates.forEach((_, i) => gates.set(i, null));
     if (hasNextPayload)
       applyLesson(nextPayload);
@@ -730,7 +729,7 @@
   function solve(dt, wallTime) {
     const previous = projection, from = progress;
     const watching = phase === 'finishing';
-    if (watching) dt = Math.min(dt, playerFinishedAt + finishWait - elapsed);
+    if (finishDeadline !== null) dt = Math.min(dt, finishDeadline - elapsed);
     Object.assign(previousPose, { x: car.x, z: car.z, yaw: car.yaw });
     if (watching) {
       // Let the kart roll clear of the stripe without engaging reverse once it stops.
@@ -756,7 +755,7 @@
     elapsed += dt;
     ClassicRivals.step(rivals, track, car, progress, dt, elapsed);
     if (watching) {
-      if (elapsed >= playerFinishedAt + finishWait) finish();
+      if (elapsed >= finishDeadline) finish();
       return;
     }
     const target = gateIndex < totalGates ? ClassicGates.stationFor(track, gateIndex) : Infinity;
@@ -777,9 +776,25 @@
     const lap = Math.floor(progress / track.length), oldLap = Math.floor(from / track.length);
     if (lap > oldLap && lap > 0 && lap < LAPS)
       track.gates.forEach((_, i) => gates.set(i, deck[lap * track.gates.length + i]));
-    if (progress >= track.length * LAPS && gateIndex === totalGates) {
+    const crossedFinish = progress >= track.length * LAPS && gateIndex === totalGates;
+    if (crossedFinish) {
       const fraction = ds > 0 ? clamp((track.length * LAPS - from) / ds, 0, 1) : 1;
       playerFinishedAt = elapsed - dt + fraction * dt;
+    }
+    if (finishDeadline === null && (crossedFinish ||
+        (difficulty === 'hard' && rivals.some(rival => rival.finishedAt !== null)))) {
+      // Use the crossing times from both the player and the rivals in this step.
+      const winner = standings()[0];
+      if (difficulty === 'hard' || winner.id === 'player') {
+        finishDeadline = winner.finishedAt + finishWait;
+        dirty = true;
+      }
+    }
+    if ((finishDeadline !== null && elapsed >= finishDeadline) || (crossedFinish && finishDeadline === null)) {
+      finish();
+      return;
+    }
+    if (crossedFinish) {
       clearInputs();
       setQuestion(null);
       el('feedback').hidden = true;
@@ -920,14 +935,18 @@
   }
 
   function showRaceStats() {
-    const c = el('dialog-content'), time = document.createElement('div'), timeLabel = document.createElement('span');
-    time.className = 'result-time';
-    timeLabel.textContent = '完賽時間';
-    time.append(timeLabel, timeText(playerFinishedAt));
-    c.append(time);
+    const c = el('dialog-content');
+    if (playerFinishedAt !== null) {
+      const time = document.createElement('div'), timeLabel = document.createElement('span');
+      time.className = 'result-time';
+      timeLabel.textContent = '完賽時間';
+      time.append(timeLabel, timeText(playerFinishedAt));
+      c.append(time);
+    }
     const stats = document.createElement('div');
     stats.className = 'result-stats';
-    for (const [label, value] of [['AI 難度', difficultyNames[difficulty]], ['答對', correct], ['答錯', gateIndex - correct], ['正確率', Math.round(100 * correct / gateIndex) + '%']]) {
+    const accuracy = gateIndex ? Math.round(100 * correct / gateIndex) + '%' : '—';
+    for (const [label, value] of [['AI 難度', difficultyNames[difficulty]], ['答對', correct], ['答錯', gateIndex - correct], ['正確率', accuracy]]) {
       const col = document.createElement('span'), v = document.createElement('b');
       col.textContent = label;
       v.textContent = value;
@@ -935,7 +954,7 @@
       stats.append(col);
     }
     c.append(stats);
-    if (correct === gateIndex) {
+    if (correct === totalGates) {
       const perfect = document.createElement('p');
       perfect.className = 'result-perfect';
       perfect.textContent = '單字全對！';
@@ -943,8 +962,8 @@
     }
   }
 
-  function showRaceResult(place) {
-    openModal('result', '第 ' + place + ' 名衝線！');
+  function showRaceResult(title) {
+    openModal('result', title);
     showRaceStats();
     const list = document.createElement('ol');
     list.className = 'result-order';
@@ -971,9 +990,11 @@
     setQuestion(null);
     el('feedback').hidden = true;
     el('countdown').hidden = true;
-    const place = standings().findIndex(driver => driver.id === 'player') + 1;
-    const backToResult = () => showRaceResult(place);
-    const title = ['冠軍！第 1 名', '亞軍！第 2 名', '季軍！第 3 名'][place - 1] || '第 ' + place + ' 名衝線！';
+    const place = playerFinishedAt === null ? null : standings().findIndex(driver => driver.id === 'player') + 1;
+    const resultTitle = place === null ? '未完賽' : '第 ' + place + ' 名衝線！';
+    const backToResult = () => showRaceResult(resultTitle);
+    const podiumTitles = ['冠軍！第 1 名', '亞軍！第 2 名', '季軍！第 3 名'];
+    const title = place === null ? '時間到，未完賽' : (podiumTitles[place - 1] ?? resultTitle);
     openModal('celebration', title);
     showRaceStats();
     RoundReview.offer('卡丁車本局學習回顧', {
@@ -1312,8 +1333,11 @@
     updateSpeed(car.speed * 3.6);
     updateNitro();
     el('time').textContent = timeText(playerFinishedAt ?? elapsed);
-    if (phase === 'finishing')
-      el('finish-countdown').firstElementChild.textContent = Math.ceil(playerFinishedAt + finishWait - elapsed);
+    const finishCountdown = el('finish-countdown');
+    const showFinishCountdown = finishDeadline !== null && (phase === 'race' || phase === 'finishing');
+    finishCountdown.hidden = !showFinishCountdown;
+    if (showFinishCountdown)
+      finishCountdown.firstElementChild.textContent = Math.ceil(finishDeadline - elapsed);
     el('lap').textContent = clamp(Math.floor(progress / track.length) + 1, 1, LAPS);
     el('hits').textContent = correct;
     el('misses').textContent = gateIndex - correct;
