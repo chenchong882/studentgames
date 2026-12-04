@@ -246,7 +246,7 @@
     const n = Math.floor(t * 100);
     return Math.floor(n / 6000) + ':' + String(Math.floor(n / 100) % 60).padStart(2, '0') + '.' + String(n % 100).padStart(2, '0');
   };
-  const music = el('race-music'), musicLevel = .24;
+  const music = el('race-music'), musicLevel = .16;
   const duckedMusicLevel = musicLevel * .22, duckedEngineLevel = .24;
   const lobbyMusic = music.getAttribute('src');
   const courseMusic = {
@@ -260,7 +260,8 @@
   music.volume = musicLevel;
   let ctx = null, motor = null, musicGain = null, audioUnlocked = false, questionDucked = false;
   let leaving = false;
-  const listening = ClassicKartListening.create({ getContext: () => ctx, setDucked: setQuestionDucked });
+  const listening = ClassicKartListening.create({ setDucked: setQuestionDucked });
+  WordAudio.mountVoicePicker(el('voice-picker'));
   RoundReview.setAudioContext(() => ctx);
 
   function setQuestionDucked(active) {
@@ -282,7 +283,7 @@
         return;
       const firstUse = !ctx;
       if (firstUse) ctx = new Audio();
-      if (ctx.state !== 'running')
+      if (ctx.state !== 'running' && !WordAudio.holdsContext())
         ctx.resume().catch(() => { });
       // Mix the music below the engine on devices with hardware-controlled media volume.
       if (firstUse && location.protocol !== 'file:' && ctx.createMediaElementSource) {
@@ -659,7 +660,7 @@
     if (phase !== 'race' || !question?.picture) return;
     const current = question;
     questionCap.textContent = pictureQuestionHint;
-    listening.play(current.answer.word, () => {
+    listening.play(current.answer.word, () => question === current && phase === 'race', () => {
       if (question === current && phase === 'race')
         questionCap.textContent = '點喇叭重播，再開進對應的圖片門';
     });
@@ -667,8 +668,7 @@
 
   WordAudio.bindReplay(replayWord, () => {
     if (phase !== 'race' || !question?.picture) return;
-    listening.unlock();
-    playQuestion();
+    listening.replay(question.answer.word);
   });
 
   function setQuestion(q) {

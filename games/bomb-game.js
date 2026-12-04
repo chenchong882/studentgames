@@ -28,10 +28,6 @@ function readSafeAreaInsets() {
   SAFE_T = parseFloat(cs.paddingTop) || 0;
 }
 
-// iOS (incl. iPadOS, which reports as Mac + touch). Kept for audio-unlock quirks.
-const IS_IOS = /iP(hone|od|ad)/.test(navigator.userAgent)
-  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
 function resizeCanvas() {
   _renderDirty=true;
   // 觸控裝置上限 1.5 倍、桌機 2 倍；相較原本 2 倍，觸控畫布少畫約 44% 像素。
@@ -332,23 +328,11 @@ function readLessonDataFromHash() {
 const Audio = (() => {
   let ctx = null;
   RoundReview.setAudioContext(()=>ctx);
-  let speaking = false;   // iOS 唸字中：讓出音訊工作階段給人聲，期間別硬把 ctx resume 回來
   function ensure() {
     if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-    if (ctx.state === 'suspended' && !speaking) ctx.resume();
+    if (ctx.state === 'suspended' && !WordAudio.holdsContext()) ctx.resume();
   }
 
-  // ── Speech: read the target word aloud（發音規則沿用「挖金礦」miner.html）──
-  let availableVoices = [];
-  function loadVoices() {
-    if (!('speechSynthesis' in window)) return;
-    availableVoices = window.speechSynthesis.getVoices();
-  }
-  function pickEnglishVoice() {
-    return availableVoices.find(v => /^en[-_]?US/i.test(v.lang))
-        || availableVoices.find(v => /^en/i.test(v.lang))
-        || null;
-  }
   function speechTextFor(word) {
     return String(word || '')
       .replace(/\bA\b/g, 'something')
@@ -359,60 +343,8 @@ const Audio = (() => {
       .replace(/\s+/g, ' ')
       .trim();
   }
-  loadVoices();
-  if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = loadVoices;
-
-  // iOS Safari 只認「真實使用者手勢」內的第一次 speak()。canvas 的 touchstart 常常
-  // 不被 iOS 採信，導致整路靜音。所以第一次觸碰時，先在手勢裡 speak() 一個無聲語句把
-  // 語音引擎解鎖，之後（含 setTimeout / 換題）的唸字才會出聲。
-  let speechUnlocked = false;
-  let speechGen = 0;   // 世代 token：連續換題時只有「最新的字」負責恢復音效，避免 race
-  function unlockSpeech() {
-    if (window.WordAudio) WordAudio.unlock();
-    if (speechUnlocked || !('speechSynthesis' in window)) return;
-    speechUnlocked = true;
-    try {
-      window.speechSynthesis.resume();
-      const u = new SpeechSynthesisUtterance(' ');
-      u.lang = 'en-US';
-      u.volume = 0;
-      window.speechSynthesis.speak(u);
-    } catch (e) {}
-  }
-
-  function speak(word, fallbackOnly) {
-    if (!fallbackOnly && window.WordAudio && WordAudio.play(word, {fallback: () => speak(word, true)})) return;
-    if (!('speechSynthesis' in window)) return;
-    const text = speechTextFor(word);
-    if (!text) return;
-    const voice = pickEnglishVoice();
-    const msg = new SpeechSynthesisUtterance(text);
-    if (voice) msg.voice = voice;
-    msg.lang  = 'en-US';
-    msg.rate  = 0.82;
-    msg.pitch = 1;
-
-    // iOS：唸字瞬間把音訊工作階段讓給人聲——暫停 Web Audio 音效 + BGM，唸完再恢復。
-    // 桌機本來就能混音，不做讓位（免得每唸一字 BGM 停一秒）。
-    if (IS_IOS) {
-      const myGen = ++speechGen;
-      speaking = true;
-      if (ctx && ctx.state === 'running') { try { ctx.suspend(); } catch (e) {} }
-      if (bgmAudio && bgmWanted) GameMusic.pause(bgmAudio);
-      const restore = () => {
-        if (myGen !== speechGen || !speaking) return; // 已被更新的字接手，交給它恢復
-        speaking = false;
-        if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
-        if (bgmWanted) startBgm();
-      };
-      msg.onend = restore;
-      msg.onerror = restore;
-      setTimeout(restore, 6000);                    // 安全網：onend 沒觸發時也別讓音效卡死
-    }
-
-    try { window.speechSynthesis.resume(); } catch (e) {}  // iOS 有時會自動 pause
-    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(msg);
+  function speechOptions(word) {
+    return {speechText: speechTextFor(word), rate: .82};
   }
 
   function noise(dur, vol = 0.5) {
@@ -443,9 +375,8 @@ const Audio = (() => {
 
   // ── Background music: user-provided MP3, kept quiet under the speech ──
   const BGM_SRC = '../assets/music/悠然小步.mp3';
-  const BGM_VOLUME = 0.7;
+  const BGM_VOLUME = 0.22;
   let bgmAudio = null;
-  let bgmWanted = false;
 
   function getBgmAudio() {
     if (bgmAudio) return bgmAudio;
@@ -462,28 +393,23 @@ const Audio = (() => {
   }
 
   function startBgm() {
-    bgmWanted = true;
-    if (speaking) return;
     const a = getBgmAudio();
     a.volume = BGM_VOLUME;
     GameMusic.play(a);
   }
 
   function stopBgm() {
-    bgmWanted = false;
     if (!bgmAudio) return;
     GameMusic.pause(bgmAudio);
   }
 
-  // 測試開關：true = 暫停「唸題以外」的所有聲音（合成音效 + BGM），只留 speechSynthesis。
-  // （已確認 iOS 唸不出來的根因是 canvas touch 無法解鎖語音、需真實 DOM 按鈕，與搶音訊無關，
-  //   故恢復 false；iOS 唸字時改用 speak() 內的 suspend/resume 讓位來避免 Web Audio 搶音訊。）
   const MUTE_NON_SPEECH = false;
 
   const api = {
     init: ensure,
     startBgm, stopBgm,
-    speak, unlockSpeech,
+    speakQuestion(word, isCurrent) { WordAudio.question(word, {...speechOptions(word), isCurrent}); },
+    replay(word) { WordAudio.replay(word, speechOptions(word)); },
     // ── Bigger, more cinematic SFX ──
     explosion()    {
       noise(0.7, 0.65);                       // impact crack
@@ -2024,7 +1950,8 @@ class Game {
   start(mode) {
     if (!GameData.ready()) return;
     Audio.startBgm();
-    Audio.unlockSpeech();
+    WordAudio.unlock();
+    Audio.init();
     RoundReview.reset();
     this._reshuffleRound();   // 套用題型後重洗本局單字。
     const allow = allowedBombModes();
@@ -2061,6 +1988,7 @@ class Game {
       this.phase = this._prevPhase;
       rememberGameMotion(this);
       Audio.startBgm();
+      this._speakQuestion();
     }
   }
 
@@ -2179,14 +2107,13 @@ class Game {
     this.wrongAtt = 0;
     this.questionFrames = 0;
     this.qStartT = performance.now();   // 本題開始計時：答得越快速度分越高
-    if (this.qType !== 'cn2en') {
-      Audio.speak(this.targetWord);   // 中→英不唸（唸英文會洩題）
-      const questionStartedAt = this.qStartT;
-      const questionWord = this.targetWord;
-      setTimeout(() => {
-        if (this.phase === 'playing' && this.qStartT === questionStartedAt && this.targetWord === questionWord && !(window.WordAudio && WordAudio.isPlaying())) Audio.speak(questionWord);
-      }, 3000);
-    }
+    this._speakQuestion();
+  }
+
+  _speakQuestion() {
+    if (this.phase !== 'playing' || this.nextTargetPending || !this.targetWord || this.qType === 'cn2en') return;
+    const start = this.qStartT;
+    Audio.speakQuestion(this.targetWord, () => this.phase === 'playing' && !this.nextTargetPending && this.qStartT === start);
   }
 
   // ── Drop Bomb ──────────────────────────
@@ -2348,6 +2275,7 @@ class Game {
           this.wordsLeft = this.wordsLeft.filter(w => w !== h.word);
           this.solvedCount++;
           this.nextTargetPending = true;
+          WordAudio.stop();
         } else {
           // ❌ WRONG
           RoundReview.wrong({chosen:h.word});
@@ -2688,9 +2616,9 @@ function hitPauseScreen(x, y) {
 
 function hitWordPanel(x, y) {
   // 按題目面板（含 🔊 喇叭）重播目標單字發音（中→英題不唸，唸英文會洩題）
-  if (game.phase !== 'playing' || !game.targetWord || game.qType === 'cn2en') return;
+  if (game.phase !== 'playing' || game.nextTargetPending || !game.targetWord || game.qType === 'cn2en') return;
   const pw=210, ph=42, px=W/2-pw/2, py=55;
-  if (x>px && x<px+pw && y>py && y<py+ph) Audio.speak(game.targetWord);
+  if (x>px && x<px+pw && y>py && y<py+ph) Audio.replay(game.targetWord);
 }
 
 function hitPauseBtn(x, y) {
@@ -2698,7 +2626,6 @@ function hitPauseBtn(x, y) {
 }
 
 function handleStart(touches) {
-  Audio.unlockSpeech();  // 第一次觸碰：在使用者手勢內解鎖 iOS 語音
   for (const t of touches) {
     const {clientX:x, clientY:y} = t;
     if (game.phase==='paused')  { hitPauseScreen(x,y); continue; }
@@ -2717,7 +2644,7 @@ canvas.addEventListener('touchstart', e => {
   e.preventDefault();handleStart(touches);
 }, {passive:false});
 canvas.addEventListener('touchmove',  e => { e.preventDefault(); for(const t of e.changedTouches) joystick.move(t); }, {passive:false});
-canvas.addEventListener('touchend', e => { e.preventDefault(); Audio.unlockSpeech(); }, {passive:false});
+canvas.addEventListener('touchend', e => { e.preventDefault(); }, {passive:false});
 function releaseGameTouches(e){
   for(const t of e.changedTouches){ joystick.end(t); bombButton.release(t); }
 }
@@ -2812,7 +2739,7 @@ const _speechOverlay = (() => {
   const actions=paused.querySelectorAll('button'); actions[0].onclick=()=>game.togglePause(); actions[1].onclick=()=>window.openGameExitConfirm(); root.append(paused);
   const speak=document.createElement('button'); speak.type='button'; speak.setAttribute('aria-label','播放單字發音');
   speak.style.cssText='position:fixed;z-index:9000;left:calc(50% - 105px);top:55px;width:210px;height:42px;background:transparent;border:0;display:none';
-  WordAudio.bindReplay(speak,()=>{Audio.unlockSpeech();if(game.phase==='playing'&&game.targetWord&&game.qType!=='cn2en')Audio.speak(game.targetWord);}); root.append(speak);
+  WordAudio.bindReplay(speak,()=>{if(game.phase==='playing'&&!game.nextTargetPending&&game.targetWord&&game.qType!=='cn2en')Audio.replay(game.targetWord);}); root.append(speak);
   GameSetup.register({
     id:'bomb', shell:'#bomb-start', start:'#bomb-start-button', pause:'#bomb-pause-button', pauseActions:'#bomb-pause .game-pause-actions',
     textNote:()=> '中英互選；缺少中文的單字改練聽音找英文。',

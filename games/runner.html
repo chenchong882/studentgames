@@ -330,13 +330,13 @@
     #qhud, #toast, #char, .part { transition-duration:.01ms !important; }
   }
 </style>
-<link rel="stylesheet" href="game-menu-ui.css">
+<link rel="stylesheet" href="game-menu-ui.css?v=question-voice">
 <link rel="stylesheet" href="game-orientation.css">
 <script src="game-orientation.js"></script>
 <script src="lesson-data.js"></script>
-<script src="game-setup.js"></script>
+<script src="game-setup.js?v=question-voice"></script>
 <script src="game-runtime.js"></script>
-<script src="background-music.js"></script>
+<script src="background-music.js?v=question-voice"></script>
 </head>
 <body>
 <div id="app" data-theme="city">
@@ -434,8 +434,9 @@
 </div>
 
 <script src="../data/word-audio-manifest.js"></script>
-<script src="word-audio.js"></script>
-<script src="round-review.js"></script>
+<script src="../data/word-audio-profiles.js"></script>
+<script src="word-audio.js?v=question-voice"></script>
+<script src="round-review.js?v=question-voice"></script>
 <script>
 'use strict';
 
@@ -524,6 +525,7 @@ RoundReview.setAudioContext(()=>ac);
 const noiseBuffers = new Map();
 function tone(freq, dur, delay, type){
   try {
+    if (WordAudio.holdsContext()) return;
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
     const o = ac.createOscillator(), g = ac.createGain();
     o.type = type || 'sine'; o.frequency.value = freq;
@@ -542,6 +544,7 @@ const sndPass  = () => { tone(420,.08,0,'triangle'); };
 // 音高滑音（馬力歐式跳躍「蹬」聲用）
 function sweep(f0, f1, dur, type, vol){
   try {
+    if (WordAudio.holdsContext()) return;
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
     const o = ac.createOscillator(), g = ac.createGain();
     o.type = type || 'square';
@@ -557,6 +560,7 @@ function sweep(f0, f1, dur, type, vol){
 // 帶通白噪音（滑地板「刷」聲用）
 function noiseBurst(dur, vol, freq){
   try {
+    if (WordAudio.holdsContext()) return;
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
     const n = Math.floor(ac.sampleRate * dur);
     const key = ac.sampleRate + ':' + n;
@@ -577,46 +581,20 @@ function noiseBurst(dur, vol, freq){
 const sndJump  = () => { sweep(520, 1180, 0.16, 'square', 0.18); };   // 蹬！往上滑音
 const sndSlide = () => { noiseBurst(0.34, 0.17, 1500); };            // 刷～刮地聲
 
-/* ================= 單字發音（Web Speech）================= */
-let _voices = [];
-function loadVoices(){ try{ _voices = window.speechSynthesis.getVoices() || []; }catch(e){} }
-if ('speechSynthesis' in window){ loadVoices(); window.speechSynthesis.onvoiceschanged = loadVoices; }
-function pickEnVoice(){
-  return _voices.find(v=>/^en[-_]?US/i.test(v.lang)) || _voices.find(v=>/^en/i.test(v.lang)) || null;
-}
-function speakWord(word,fallbackOnly){
-  if(!fallbackOnly&&window.WordAudio&&WordAudio.play(word,{fallback:()=>speakWord(word,true)}))return;
-  if (!('speechSynthesis' in window) || !word) return;
-  try{ ac && ac.suspend && ac.suspend(); }catch(e){}
-  try{
-    const u = new SpeechSynthesisUtterance(String(word));
-    const v = pickEnVoice(); if (v) u.voice = v;
-    u.lang = 'en-US'; u.rate = 0.85; u.pitch = 1;
-    if(window.speechSynthesis.speaking || window.speechSynthesis.pending) window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
-  }catch(e){}
-}
-// iOS：speechSynthesis 需由真實按鈕點擊解鎖一次（開始／再玩按鈕觸發）
-function unlockSpeech(){
-  if(window.WordAudio)WordAudio.unlock();
-  if (!('speechSynthesis' in window)) return;
-  try{ const u = new SpeechSynthesisUtterance(' '); u.lang = 'en-US'; u.volume = 0; window.speechSynthesis.speak(u); }catch(e){}
-}
-// 題目門接近時：反覆唸出單字，答完即停。唸字時 suspend AudioContext，讓出 iOS 音訊工作階段
+/* ================= 單字發音 ================= */
+let spokenGate = null;
 function startGateSpeech(o){
-  if (o.spoke || !o.q || !o.q.say) return;
+  if (!o?.q?.say || o.resolved) return;
   o.spoke = true;
-  speakWord(o.q.say);
-  o.speakTimer = setInterval(()=>{
-    if (o.resolved || state !== 'play'){ clearInterval(o.speakTimer); o.speakTimer = null; return; }
-    if (!paused && !(window.WordAudio && WordAudio.isPlaying())) speakWord(o.q.say);
-  }, 1500);
+  spokenGate = o;
+  WordAudio.question(o.q.say, {
+    isCurrent: () => spokenGate === o && !o.resolved && state === 'play' && !paused
+  });
 }
 function stopGateSpeech(o){
-  if(window.WordAudio)WordAudio.stop();
-  if (o && o.speakTimer){ clearInterval(o.speakTimer); o.speakTimer = null; }
-  try{ window.speechSynthesis && window.speechSynthesis.cancel(); }catch(e){}
-  try{ ac && ac.resume && ac.resume(); }catch(e){}
+  if (o !== spokenGate) return;
+  spokenGate = null;
+  WordAudio.stop();
 }
 
 /* ================= 背景音樂（Pixel Sprint Parade.mp3）================= */
@@ -636,7 +614,7 @@ function fadeBgm(to,ms,onDone){
 function startBgm(){
   const a=ensureBgmAudio(); a.volume=0;
   GameMusic.play(a);
-  fadeBgm(0.7,800);
+  fadeBgm(0.22,800);
 }
 function stopBgm(){
   if(!bgmAudio)return;
@@ -647,7 +625,7 @@ function duckBgm(on){   // 暫停時降低音量，繼續時拉回
   if(!bgmAudio)return;
   if(on) GameMusic.cancelRetry(bgmAudio);
   else GameMusic.play(bgmAudio);
-  fadeBgm(on?0.117:0.7,300);
+  fadeBgm(on?0.06:0.22,300);
 }
 
 /* ================= 3D 方塊產生器 ================= */
@@ -1321,7 +1299,7 @@ window.addEventListener('blur', () => { if (slideHeld) endSlideHold(); });
 function startGame(){
   if (GameOrientation.blocked() || !GameData.ready()) return;
   startBgm();
-  unlockSpeech();   // iOS：趁真實按鈕點擊解鎖語音
+  WordAudio.unlock();
   RoundReview.reset();
   obstacles.forEach(o => { stopGateSpeech(o); o.el.remove(); });
   obstacles = [];
@@ -1347,7 +1325,6 @@ function gameOver(){
   if(window.WordAudio)WordAudio.stop();
   state = 'over';
   stopBgm();
-  try{ window.speechSynthesis && window.speechSynthesis.cancel(); }catch(e){}
   hideHud();
   const total = gateCorrect + wrongAnswers.length;
   const acc = total ? Math.round(gateCorrect / total * 100) : 0;
@@ -1386,8 +1363,9 @@ function togglePause(){
   if (paused && GameOrientation.blocked()) return;
   paused = !paused;
   $('pauseScreen').classList.toggle('hidden', !paused);
-  if (paused) { if(window.WordAudio)WordAudio.stop(); try{ window.speechSynthesis && window.speechSynthesis.cancel(); }catch(e){} }
+  if (paused) WordAudio.stop();
   duckBgm(paused);
+  if (!paused && state === 'play') startGateSpeech(spokenGate);
 }
 function returnToMainMenu(){
   if(window.WordAudio)WordAudio.stop();

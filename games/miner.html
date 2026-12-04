@@ -670,13 +670,13 @@
     }
 
 </style>
-    <link rel="stylesheet" href="game-menu-ui.css">
+    <link rel="stylesheet" href="game-menu-ui.css?v=question-voice">
     <link rel="stylesheet" href="game-orientation.css">
 <script src="game-orientation.js" data-all-devices></script>
 <script src="lesson-data.js"></script>
-<script src="game-setup.js"></script>
+<script src="game-setup.js?v=question-voice"></script>
 <script src="game-runtime.js"></script>
-<script src="background-music.js"></script>
+<script src="background-music.js?v=question-voice"></script>
 </head>
 <body>
     <main class="shell">
@@ -812,8 +812,9 @@
     </div>
 
 <script src="../data/word-audio-manifest.js"></script>
-<script src="word-audio.js?v=multitouch-replay"></script>
-<script src="round-review.js"></script>
+<script src="../data/word-audio-profiles.js"></script>
+<script src="word-audio.js?v=question-voice"></script>
+<script src="round-review.js?v=question-voice"></script>
 <script>
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
@@ -938,7 +939,7 @@
     bgImage.src = "../assets/miner-visual-concept.png";
 
     /* ── 背景音樂（Gold Pan Hoedown.mp3） ── */
-    let bgmAudio=null,bgmFade=null,bgmSpeechTimer=0;
+    let bgmAudio=null,bgmFade=null;
     function ensureBgmAudio(){
       if(bgmAudio)return bgmAudio;
       bgmAudio=new Audio('../assets/music/Gold Pan Hoedown.mp3');
@@ -952,14 +953,12 @@
       bgmFade=setInterval(()=>{ i++; a.volume=Math.min(1,Math.max(0,from+d*i)); if(i>=steps){clearInterval(bgmFade);if(onDone)onDone();} },30);
     }
     function startBgm(){
-      clearTimeout(bgmSpeechTimer); bgmSpeechTimer=0;
       const a=ensureBgmAudio(); a.volume=0;
       GameMusic.play(a);
-      fadeBgm(0.7,800);
+      fadeBgm(0.22,800);
     }
     function stopBgm(){
       if(!bgmAudio)return;
-      clearTimeout(bgmSpeechTimer); bgmSpeechTimer=0;
       GameMusic.cancelRetry(bgmAudio);
       fadeBgm(0,500,()=>{try{bgmAudio.pause();}catch(e){}});
     }
@@ -1025,7 +1024,6 @@
         { word: "rock", type: "rock", radius: 50 }
     ];
 
-    let availableVoices = [];
     let vocabulary = DEFAULT_GOLD_WORDS;
     let currentUnitTitle = "示範題庫";
     let builtinSource = true;
@@ -1103,17 +1101,6 @@
         rot: -0.4 + (i % 5) * 0.2
     }));
 
-    function loadVoices() {
-        if (!("speechSynthesis" in window)) return;
-        availableVoices = window.speechSynthesis.getVoices();
-    }
-
-    function pickEnglishVoice() {
-        return availableVoices.find((voice) => /^en[-_]?US/i.test(voice.lang))
-            || availableVoices.find((voice) => /^en/i.test(voice.lang))
-            || null;
-    }
-
     function speechTextFor(word) {
         return String(word || "")
             .replace(/\bA\b/g, "something")
@@ -1123,11 +1110,6 @@
             .replace(/…|\.\.\./g, " ")
             .replace(/\s+/g, " ")
             .trim();
-    }
-
-    loadVoices();
-    if ("speechSynthesis" in window) {
-        window.speechSynthesis.onvoiceschanged = loadVoices;
     }
 
     function rand(min, max) {
@@ -1522,7 +1504,7 @@
     function startGame() {
         if (!GameData.ready()) return;
         startBgm();
-        primeSpeech();
+        WordAudio.unlock();
         lastFrameTime = performance.now();
         pendingNextRoundTimer = null;
         RoundReview.reset();
@@ -1566,7 +1548,6 @@
         caughtItem = null;
         setStatus("全部過關");
         setMessage(`🏆 ${LEVELS.length} 關全破！太厲害了！`, "good", 240);
-        if (window.speechSynthesis?.speaking || window.speechSynthesis?.pending) window.speechSynthesis.cancel();
         updateHud();
         updateControls();
         startScreenEl.classList.add("miner-review-prompt");
@@ -1593,7 +1574,6 @@
         timeLeft = 0;
         setStatus("時間到");
         setMessage("時間到！看看打到第幾關", "neutral", 220);
-        if (window.speechSynthesis?.speaking || window.speechSynthesis?.pending) window.speechSynthesis.cancel();
         updateHud();
         updateControls();
         RoundReview.show("📚 挖金礦本局學習回顧");
@@ -1627,56 +1607,18 @@
         if (!dragging && !direction && Math.abs(cartVelocity) < 0.5) cartVelocity = 0;
     }
 
-    /* iOS 必須由真實按鈕的 click 先「暖機」一次，speechSynthesis 才解得了鎖 */
-    let speechPrimed = false;
-    function primeSpeech() {
-        if (window.WordAudio) WordAudio.unlock();
-        if (speechPrimed || !("speechSynthesis" in window)) return;
-        try {
-            const warm = new SpeechSynthesisUtterance(" ");
-            warm.lang = "en-US";
-            warm.volume = 0;
-            window.speechSynthesis.speak(warm);
-        } catch (e) {}
-        speechPrimed = true;
+    function minerSpeechOptions(word) {
+        return { speechText: speechTextFor(word), rate: .82 };
     }
 
-    function speakWord(word, fallbackOnly) {
-        if (!fallbackOnly && window.WordAudio && WordAudio.play(word, {fallback: () => speakWord(word, true)})) return;
-        if (!("speechSynthesis" in window)) {
-            setMessage("這個瀏覽器不支援語音播放", "bad", 160);
-            return;
-        }
-
-        const voice = pickEnglishVoice();
-        const msg = new SpeechSynthesisUtterance(speechTextFor(word));
-        if (voice) msg.voice = voice;
-        msg.lang = "en-US";
-        msg.rate = 0.82;
-        msg.pitch = 1;
-
-        /* 系統朗讀未回報結束時也要恢復音樂，避免第一題後整局靜音。 */
-        if (bgmAudio) {
-            clearInterval(bgmFade);
-            clearTimeout(bgmSpeechTimer);
-            GameMusic.cancelRetry(bgmAudio);
-            bgmAudio.volume = 0;
-            const restoreBgm = () => {
-                if (bgmSpeechTimer !== timer) return;
-                clearTimeout(timer);
-                bgmSpeechTimer = 0;
-                if (gamePhase === "PLAYING" && !paused && !shopOpen) {
-                    GameMusic.play(bgmAudio);
-                    fadeBgm(0.7, 450);
-                }
-            };
-            const timer = setTimeout(restoreBgm, 6000);
-            bgmSpeechTimer = timer;
-            msg.onend = msg.onerror = restoreBgm;
-        }
-
-        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) window.speechSynthesis.cancel();
-        try { window.speechSynthesis.speak(msg); } catch (e) { msg.onerror?.(); }
+    function speakMinerQuestion(delay = 0) {
+        const target = targetWordObj, question = round;
+        if (!target || currentQ !== "word" || pendingNextRoundTimer !== null) return;
+        WordAudio.question(target.word, {
+            ...minerSpeechOptions(target.word), delay,
+            isCurrent: () => gamePhase === "PLAYING" && !paused && !shopOpen && !minerTutorialStep &&
+                round === question && targetWordObj === target && pendingNextRoundTimer === null
+        });
     }
 
     let cartCanvasRect = null;
@@ -1761,16 +1703,7 @@
         setMessage(gamePhase === "PLAYING" ? `${taskText}｜答對 +${CORRECT_POINTS} 分，答錯 −${WRONG_TIME_PENALTY} 秒` : "點一下螢幕開始挑戰", "info", 200);
         updateHud();
 
-        if (autoSpeak && gamePhase === "PLAYING" && currentQ === "word") {
-            const spokenRound = round;
-            const spokenTarget = targetWordObj;
-            setTimeout(() => {
-                if (gamePhase === "PLAYING" && !paused && !shopOpen && !minerTutorialStep && round === spokenRound && targetWordObj === spokenTarget && !(window.WordAudio && WordAudio.isPlaying())) speakWord(spokenTarget.word);
-            }, 450);
-            setTimeout(() => {
-                if (gamePhase === "PLAYING" && !paused && !shopOpen && !minerTutorialStep && round === spokenRound && targetWordObj === spokenTarget && !(window.WordAudio && WordAudio.isPlaying())) speakWord(spokenTarget.word);
-            }, 3000);
-        }
+        if (autoSpeak && gamePhase === "PLAYING") speakMinerQuestion(450);
     }
 
     function formatTime(seconds) {
@@ -1969,6 +1902,7 @@
             setMessage(`炸彈爆開了，扣 ${BOMB_PENALTY} 分`, "bad", 150);
             addSparkles(origin.x, origin.y + 58, "bad", 28);
         } else if (isCorrect) {
+            WordAudio.stop();
             RoundReview.correct();
             correctCount += 1;
             supplyCoins += 1;
@@ -2811,8 +2745,7 @@
     WordAudio.bindReplay(cartSpeechBtn, (event) => {
         if (event.type === "click" && cartClickSuppressed) { cartClickSuppressed = false; return; }
         if (gamePhase === "PLAYING" && !paused && !guideOpen && !shopOpen && currentQ === "word" && targetWordObj) {
-            primeSpeech();
-            speakWord(targetWordObj.word);
+            if (pendingNextRoundTimer === null) WordAudio.replay(targetWordObj.word, minerSpeechOptions(targetWordObj.word));
         }
     }, { maxTouchMovement: CART_DRAG_THRESHOLD, allowMovingTarget: true });
 
@@ -2890,7 +2823,7 @@
         pauseEl.classList.add("hidden");
         tutorialEl.hidden = !minerTutorialStep;
         updateControls();
-        if (gamePhase === "PLAYING") startBgm();
+        if (gamePhase === "PLAYING") { startBgm(); speakMinerQuestion(); }
         updateReleaseButton();
     }
     function togglePause() {
@@ -2970,7 +2903,10 @@
             if (gamePhase === "READY" || gamePhase === "ENDED") beginGame();
             else shoot();
         }
-        if (event.code === "KeyR" && gamePhase === "PLAYING" && currentQ === "word" && targetWordObj) speakWord(targetWordObj.word);
+        if (event.code === "KeyR" && gamePhase === "PLAYING" && !paused && !shopOpen &&
+            currentQ === "word" && targetWordObj && pendingNextRoundTimer === null) {
+            WordAudio.replay(targetWordObj.word, minerSpeechOptions(targetWordObj.word));
+        }
         if (event.code === "KeyN") beginGame();
     });
 

@@ -1,7 +1,7 @@
 (function(){
   'use strict';
   const records=[];
-  let active=null,disposeOffer=null,disposeReview=null,getAudioContext=()=>null;
+  let active=null,disposeOffer=null,disposeReview=null;
   const text=v=>String(v==null?'':v).trim();
   const html=v=>text(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const norm=v=>text(v).toLocaleLowerCase();
@@ -67,39 +67,10 @@
     return plan;
   }
   function reviewSpeech(){
-    const synth=window.speechSynthesis,ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-    let voices=[],generation=0,timer=null,heldContext=null,utterance=null;
-    function loadVoices(){try{voices=synth?synth.getVoices():[];}catch(e){voices=[];}}
-    loadVoices();if(synth)synth.addEventListener('voiceschanged',loadVoices);
-    function restore(){
-      clearTimeout(timer);timer=null;
-      const ctx=heldContext;heldContext=null;
-      if(ctx&&ctx.state!=='closed'){try{const p=ctx.resume();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
-    }
-    function speak(word,fallbackOnly){
-      if(!fallbackOnly&&window.WordAudio&&WordAudio.play(word,{fallback:()=>speak(word,true)}))return;
-      if(!synth||!word)return;
-      const token=++generation;clearTimeout(timer);
-      try{
-        if(synth.speaking||synth.pending)synth.cancel();
-        const ctx=getAudioContext();
-        if(ios&&ctx&&ctx.state==='running'){
-          heldContext=ctx;const p=ctx.suspend();if(p&&p.catch)p.catch(()=>{});
-        }
-        const u=new SpeechSynthesisUtterance(text(word));utterance=u;
-        const voice=voices.find(v=>/^en[-_]US/i.test(v.lang))||voices.find(v=>/^en/i.test(v.lang));
-        if(voice)u.voice=voice;u.lang='en-US';u.rate=.82;
-        const done=()=>{if(token!==generation)return;utterance=null;restore();};
-        u.onend=done;u.onerror=done;
-        // 首次呼叫來自單字卡／「開始複習」的真實 button click；移動抵達時可接續唸字。
-        synth.resume();synth.speak(u);timer=setTimeout(done,8000);
-      }catch(e){utterance=null;restore();}
-    }
-    return {speak,dispose(){
-      if(window.WordAudio)WordAudio.stop();
-      generation++;if(synth){synth.removeEventListener('voiceschanged',loadVoices);if(utterance&&(synth.speaking||synth.pending))synth.cancel();}
-      utterance=null;restore();
-    }};
+    return {
+      speak: word => WordAudio.play(word),
+      dispose: () => WordAudio.stop()
+    };
   }
   function targetKey(word){return word.emoji?'picture:'+word.emoji:'meaning:'+norm(word.meaning);}
   function targetHTML(word){return word.emoji?'<span class="sg-word-picture" role="img" aria-label="'+html(word.meaning)+'">'+html(word.emoji)+'</span>':'<b>'+html(word.meaning)+'</b>';}
@@ -597,7 +568,7 @@
     overview();
   }
   window.RoundReview={
-    setAudioContext(getter){getAudioContext=getter;},
+    setAudioContext(getter){WordAudio.setAudioContext(getter);},
     reset(){records.length=0;active=null;if(disposeOffer)disposeOffer();if(disposeReview)disposeReview();},
     begin(item){active=clean(item);},
     correct(item){add('correct',item,false);},

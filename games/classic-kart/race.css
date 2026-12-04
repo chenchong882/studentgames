@@ -364,6 +364,12 @@ h1 em {
   margin: 9px 0 0;
 }
 
+#voice-picker { margin: 0 0 8px; }
+#voice-picker summary { box-sizing: border-box; min-height: 44px; padding-block: 11px; cursor: pointer; }
+#voice-picker .sg-voice-controls { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+#voice-picker label { display: grid; gap: 4px; font-size: 14px; }
+#voice-picker select { min-height: 44px; padding: 6px 8px; border-radius: 8px; background: #172237; color: #fff; font: inherit; }
+#voice-picker :focus-visible { outline: 2px solid #ffe18a; outline-offset: 3px; }
 .course-choice {
   display: flex;
   align-items: center;

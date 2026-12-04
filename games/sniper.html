@@ -244,15 +244,15 @@
   }
 
 </style>
-<link rel="stylesheet" href="game-menu-ui.css">
+<link rel="stylesheet" href="game-menu-ui.css?v=question-voice">
 <script src="lesson-data.js"></script>
 <script src="word-example.js"></script>
 <script src="../data/reading-examples.js"></script>
 <script src="../data/cloze-options.js"></script>
 <script src="cloze-bank.js"></script>
-<script src="game-setup.js"></script>
+<script src="game-setup.js?v=question-voice"></script>
 <script src="game-runtime.js"></script>
-<script src="background-music.js"></script>
+<script src="background-music.js?v=question-voice"></script>
 </head>
 <body>
 <div id="stage"><canvas id="cv"></canvas></div>
@@ -413,10 +413,11 @@
 
 <script src="../data/wordbank.js"></script>
 <script src="../data/word-audio-manifest.js"></script>
-<script src="word-audio.js?v=multitouch-replay"></script>
+<script src="../data/word-audio-profiles.js"></script>
+<script src="word-audio.js?v=question-voice"></script>
 <script src="../data/example-audio-manifest.js"></script>
 <script src="example-audio.js"></script>
-<script src="round-review.js"></script>
+<script src="round-review.js?v=question-voice"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -800,7 +801,7 @@ function fadeBgm(to,ms,onDone){
 function startBgm(){
   const a=ensureBgmAudio(); a.volume=0;
   GameMusic.play(a);
-  fadeBgm(0.7,800);
+  fadeBgm(0.22,800);
 }
 function stopBgm(){
   if(!bgmAudio)return;
@@ -819,7 +820,7 @@ function audio(){
     sfxOut = actx.createGain(); sfxOut.gain.value = 1.15;
     sfxOut.connect(comp); comp.connect(actx.destination);
   }
-  if(actx.state === 'suspended') actx.resume();
+  if(actx.state === 'suspended' && !WordAudio.holdsContext()) actx.resume();
   return actx;
 }
 function gunshot(){
@@ -856,32 +857,6 @@ function tickSnd(urgent){
     const o=ac.createOscillator(); o.type='square'; o.frequency.value = urgent ? 1500 : 1100;
     const g=ac.createGain(); g.gain.setValueAtTime(urgent ? 0.22 : 0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.05);
     o.connect(g); g.connect(sfxOut||ac.destination); o.start(t); o.stop(t+0.06);}catch(e){}
-}
-
-/* ---------- 發音(命中正確時唸單字) ---------- */
-// iOS 雷: 運行中的 AudioContext 會佔走音訊工作階段, 讓 speechSynthesis 沒聲音。
-// 對策: 唸字前 suspend AudioContext, 唸完(或逾時) resume。
-function speakWord(word,fallbackOnly){
-  if(!fallbackOnly&&window.WordAudio&&WordAudio.play(word,{fallback:()=>speakWord(word,true)}))return;
-  if(!('speechSynthesis' in window)) return;
-  window.ExampleAudio?.stop();
-  const resumeAudio = ()=>{ try{ if(actx && actx.state==='running') {/*keep*/} }catch(e){} };
-  try{
-    if(actx && actx.state === 'running'){ actx.suspend(); }
-  }catch(e){}
-  const msg = new SpeechSynthesisUtterance(word.toLowerCase());
-  msg.lang = 'en-US'; msg.rate = 0.85;
-  const restore = ()=>{ try{ if(actx && actx.state==='suspended') actx.resume(); }catch(e){} };
-  msg.onend = restore; msg.onerror = restore;
-  // 保險: 1.6s 後一定 resume
-  setTimeout(restore, 1600);
-  try{ if(window.speechSynthesis.speaking || window.speechSynthesis.pending)window.speechSynthesis.cancel(); window.speechSynthesis.speak(msg); }catch(e){ restore(); }
-}
-// iOS: 第一次 speak 必須由真實按鈕 click 解鎖（模式按鈕點下時呼叫）
-function unlockSpeech(){
-  if(window.WordAudio)WordAudio.unlock();
-  if(!('speechSynthesis' in window)) return;
-  try{ const u = new SpeechSynthesisUtterance(' '); u.lang = 'en-US'; u.volume = 0; window.speechSynthesis.speak(u); }catch(e){}
 }
 
 /* ---------- 出題 ---------- */
@@ -981,12 +956,18 @@ function startRound(){
   if(!tutorial)speakRoundPrompt();
   updateHUD();
 }
+function canSpeakRoundPrompt(){
+  return state==='playing'&&answer&&!roundSettled&&!tutorial&&!isPhoneLandscape()&&
+    (roundType==='en2cn'||roundType==='en2pic');
+}
 function speakRoundPrompt(){
-  if(roundType==='en2cn'||roundType==='en2pic')speakWord(answer.word);
+  if(!canSpeakRoundPrompt())return;
+  const question = answer;
+  WordAudio.question(question.word, {isCurrent: () => answer===question&&canSpeakRoundPrompt()});
 }
 function replayRoundPrompt(event){
-  if(state!=='playing'||!answer||tutorial||isPhoneLandscape())return;
-  speakRoundPrompt();
+  if(!canSpeakRoundPrompt())return;
+  WordAudio.replay(answer.word);
   // 滑鼠或觸控重聽後，讓空白鍵與 Z 繼續控制遊戲。
   if(event.type==='touchend'||event.detail>0)event.currentTarget.blur();
 }
@@ -994,6 +975,7 @@ function setMissionNote(message){GameRuntime.text(document.getElementById('missi
 function settleQuestion(result,chosen){
   if(roundSettled)return;
   roundSettled=true;
+  WordAudio.stop();
   if(result==='correct'){RoundReview.correct();return;}
   if(result==='wrong'){RoundReview.wrong({chosen:chosen||''});RoundReview.endQuestion();}
   else RoundReview.unanswered();
@@ -1030,6 +1012,7 @@ function startRoofRaid(duringQuestion=false){
     aimX:aim.x,aimY:aim.y,camX:cam.x,camY:cam.y,zoom,scoped,scopeBlend,apSelected,
     note:document.getElementById('mission-note').textContent,cooldown:Math.max(0,nextFireAt-now),
   }:null;
+  WordAudio.stop();
   state='raid'; roofCount++; lastRoofRound=roundNo; roofDelay=-1;
   roofRaid={x:pick([-BW*0.31,0,BW*0.31]),y:BY-58,deadline:now+ROOF_TIME_MS,ammo:2,hitFlash:0,lastSecond:10,resume};
   apSelected=false; spotted=false; shooterIdx=-1;
@@ -1080,6 +1063,7 @@ function resumeRoofQuestion(){
   recoil=0;flash=0;shake.x=0;shake.y=0;
   nextFireAt=performance.now()+saved.cooldown;
   lastT=performance.now();updateHUD();
+  speakRoundPrompt();
 }
 function updateRoofRaid(dt){
   if(!roofRaid)return;
@@ -1201,7 +1185,7 @@ function tryFire(){
       const speed=Math.max(0,Math.round(20*(1-clamp((timeMax-timeLeft)/30,0,1))));
       const gained=100+precision+speed+Math.min(50,(combo-1)*10);
       if(!practiceOnly){score+=gained;if(mode==='hard')money+=100+(shotsThisRound===1?20:0);}
-      speakWord(answer.word);
+      WordAudio.play(answer.word,{louder:true});
       setMissionNote('答對：'+answer.word+' ＝ '+answer.meaning+(practiceOnly?' · 續練完成一題':' · +'+gained+' 分'));
       enterKillcam(target,true);
     }else{
@@ -1302,7 +1286,7 @@ function showAnswerReview(){
   document.getElementById('answer-review-title').focus();
 }
 document.getElementById('answer-review-speak').addEventListener('click',()=>{
-  if(state==='answer-review'&&answerReview&&!isPhoneLandscape())speakWord(answerReview.correct.word);
+  if(state==='answer-review'&&answerReview&&!isPhoneLandscape())WordAudio.play(answerReview.correct.word);
 });
 document.getElementById('answer-review-next').addEventListener('click',()=>{
   if(state!=='answer-review'||!answerReview||isPhoneLandscape())return;
@@ -2710,7 +2694,7 @@ function startGame(m){
   if (!GameData.ready()) return;
   startBgm();
   clearAnswerReview();
-  unlockSpeech();   // 真實按鈕點擊：解鎖 iOS 發音
+  WordAudio.unlock();
   RoundReview.reset();
   mode = m==='hard' ? 'hard' : 'simple';
   difficulty = mode==='hard' ? 'hard' : 'easy';
@@ -2964,6 +2948,7 @@ function resumeGame(){
   document.getElementById('pause-btn').style.display = 'block';
   updateTutorial();
   startBgm();
+  speakRoundPrompt();
 }
 function returnToMainMenu(){
   clearAnswerReview();

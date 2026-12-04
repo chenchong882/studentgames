@@ -81,25 +81,19 @@
     .vocab-toggle svg, .voice-label svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .vocab-toggle::after { content: ""; width: 8px; height: 8px; margin-left: auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px,-1px); }
     .vocab-toggle[aria-expanded="true"]::after { transform: rotate(225deg) translate(-1px,-1px); }
-    .voice-options, .vocab-preview-head, .accent-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .voice-options, .vocab-preview-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .voice-label { display: inline-flex; align-items: center; gap: 6px; margin-right: 3px; color: var(--muted); font-size: 14px; font-weight: 700; }
     .voice-label svg { width: 18px; height: 18px; }
-    .voice-option, .accent-dialog button { min-height: 44px; padding: 8px 13px; border: 1px solid #576883; border-radius: 11px; color: var(--text); background: #172237; cursor: pointer; font-size: 14px; font-weight: 700; }
+    .voice-option { min-height: 44px; padding: 8px 13px; border: 1px solid #576883; border-radius: 11px; color: var(--text); background: #172237; cursor: pointer; font-size: 14px; font-weight: 700; }
     .voice-option[aria-pressed] { position: relative; padding-left: 24px; }
     .accent-flag { width: 20px; height: 14px; object-fit: contain; vertical-align: -2px; margin-inline-end: 6px; }
     .voice-option[aria-pressed="true"]::before { content: ""; position: absolute; left: 9px; top: 44%; width: 7px; height: 4px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(-45deg); }
-    .voice-option:hover, .accent-dialog button:hover { border-color: var(--cyan); }
-    .voice-option[aria-pressed="true"], .accent-dialog button[type="submit"] { color: #071d28; background: var(--cyan); border-color: var(--cyan); }
-    .voice-option:focus-visible, .accent-dialog :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-    .vocab-audio-status, .accent-error { margin: 8px 0 0; color: var(--muted); font: 14px/1.5 Arial, "Noto Sans TC", sans-serif; overflow-wrap: anywhere; }
-    .vocab-audio-status:empty, .accent-error:empty { margin: 0; }
-    .accent-dialog { width: min(360px, calc(100% - 32px)); padding: 22px; color: var(--text); border: 1px solid #526179; border-radius: 18px; background: var(--surface-strong); box-shadow: var(--shadow); }
-    .accent-dialog::backdrop { background: rgba(3,8,18,.78); }
-    .accent-dialog h2 { margin: 0 0 16px; font-size: 21px; }
-    .accent-dialog label { display: block; margin-bottom: 6px; font-size: 15px; }
-    .accent-dialog input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #74849b; border-radius: 10px; color: var(--text); background: var(--bg); font: inherit; font-size: 16px; }
-    .accent-error { color: #ffb7ab; }
-    .accent-dialog-actions { justify-content: flex-end; margin-top: 18px; }
+    .voice-option:not(:disabled):hover { border-color: var(--cyan); }
+    .voice-option[aria-pressed="true"] { color: #071d28; background: var(--cyan); border-color: var(--cyan); }
+    .voice-option:disabled { opacity: .55; cursor: default; }
+    .voice-option:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    .vocab-audio-status { margin: 8px 0 0; color: var(--muted); font: 14px/1.5 Arial, "Noto Sans TC", sans-serif; overflow-wrap: anywhere; }
+    .vocab-audio-status:empty { margin: 0; }
     #vocab-preview { margin-top: 14px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-md); background: rgba(7,13,26,.6); }
     .vocab-preview-head { gap: 8px 14px; margin-bottom: 12px; }
     #vocab-preview-title { color: var(--text); font-size: 15px; font-weight: 800; }
@@ -234,34 +228,21 @@
           <span id="vocab-toggle-label">預覽單字</span>
         </button>
         <div class="voice-options" id="accent-options" role="group" aria-labelledby="accent-label">
-          <span class="voice-label" id="accent-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>單字口音</span>
-          <button type="button" class="voice-option" data-accent="us" aria-pressed="true"><img class="accent-flag" src="./assets/flags/us.png" alt="">美式</button>
+          <span class="voice-label" id="accent-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>題目發音</span>
+          <button type="button" class="voice-option" data-accent="google" aria-pressed="true">預設（Google）</button>
+          <button type="button" class="voice-option" data-accent="us" aria-pressed="false"><img class="accent-flag" src="./assets/flags/us.png" alt="">美式</button>
           <button type="button" class="voice-option" data-accent="gb" aria-pressed="false"><img class="accent-flag" src="./assets/flags/gb.png" alt="">英式</button>
           <button type="button" class="voice-option" data-accent="au" aria-pressed="false"><img class="accent-flag" src="./assets/flags/au.png" alt="">澳式</button>
-          <button type="button" class="voice-option" data-accent="in" aria-pressed="false" hidden><img class="accent-flag" src="./assets/flags/in.png" alt="">印度口音</button>
+          <button type="button" class="voice-option" data-accent="in" aria-pressed="false"><img class="accent-flag" src="./assets/flags/in.png" alt="">印度口音</button>
+        </div>
+        <div class="voice-options" id="voice-options" role="group" aria-label="單字朗讀聲音">
+          <button type="button" class="voice-option" data-voice="male" aria-pressed="false" disabled>男聲</button>
+          <button type="button" class="voice-option" data-voice="female" aria-pressed="false" disabled>女聲</button>
         </div>
       </div>
       <p id="vocab-audio-status" class="vocab-audio-status" role="status"></p>
-      <dialog id="accent-dialog" class="accent-dialog" aria-labelledby="accent-dialog-title">
-        <form id="accent-form">
-          <h2 id="accent-dialog-title">解鎖隱藏口音</h2>
-          <label for="accent-password">密碼</label>
-          <input id="accent-password" type="password" inputmode="numeric" autocomplete="off" aria-describedby="accent-error" required>
-          <p id="accent-error" class="accent-error" role="alert"></p>
-          <div class="accent-dialog-actions">
-            <button type="button" id="accent-cancel">取消</button>
-            <button type="submit">解鎖口音</button>
-          </div>
-        </form>
-      </dialog>
       <div id="vocab-preview" hidden>
-        <div class="vocab-preview-head">
-          <div id="vocab-preview-title"></div>
-          <div class="voice-options" id="voice-options" role="group" aria-label="單字朗讀聲音">
-            <button type="button" class="voice-option" data-voice="male" aria-pressed="false">男聲</button>
-            <button type="button" class="voice-option" data-voice="female" aria-pressed="true">女聲</button>
-          </div>
-        </div>
+        <div class="vocab-preview-head" id="vocab-preview-title"></div>
         <div class="vocab-tabs" id="vocab-tabs" role="tablist" aria-label="預覽單字分類" hidden></div>
         <div class="vocab-grid" id="vocab-grid">
           <section class="vocab-example" id="vocab-example" hidden>
@@ -397,7 +378,7 @@
   <script src="./data/reading-examples.js"></script>
   <script src="./data/word-audio-manifest.js"></script>
   <script src="./data/word-audio-profiles.js"></script>
-  <script src="./games/word-audio.js"></script>
+  <script src="./games/word-audio.js?v=question-voice"></script>
   <script src="./games/word-example.js"></script>
   <script src="./data/example-audio-manifest.js"></script>
   <script src="./data/example-audio-profiles.js"></script>
@@ -583,142 +564,64 @@
     const audioStatus = document.getElementById('vocab-audio-status');
     const accentButtons = document.querySelectorAll('#accent-options [data-accent]');
     const voiceButtons = document.querySelectorAll('#voice-options [data-voice]');
-    const usButton = document.querySelector('[data-accent="us"]');
-    const indiaButton = document.querySelector('[data-accent="in"]');
-    const accentDialog = document.getElementById('accent-dialog');
-    const accentPassword = document.getElementById('accent-password');
-    const accentError = document.getElementById('accent-error');
-    let accentButton = usButton;
-    let voiceButton = document.querySelector('[data-voice="female"]');
+    let [accent, gender = 'female'] = WordAudio.profile.split('-');
     let lastPreviewWord = '';
-    let usClickCount = 0;
-    let firstUsClick = 0;
     let vocabOpen = false;
 
-    function selectedAudioProfile(){
-      return accentButton.dataset.accent + '-' + voiceButton.dataset.voice;
+    function gameHrefWithVoice(href){
+      if(href.startsWith('#')) return href;
+      const target = new URL(href, location.href);
+      target.searchParams.set('voice', WordAudio.profile);
+      return target.href;
     }
 
     function playPreviewClip(word){
-      const profile = selectedAudioProfile();
-      const label = accentButton.textContent + voiceButton.textContent;
-      audioStatus.textContent = label + '・' + word;
-      const fallback = () => { audioStatus.textContent = word + ' 的' + label + '音檔播放失敗，請再點一次。'; };
-      if(window.WordAudio?.play(word, {profile, fallback})) return;
-      if(scope === 'lesson' && speakPreviewWord(word, true)){
-        audioStatus.textContent = '英文朗讀・' + word;
-        return;
-      }
-      audioStatus.textContent = word + ' 尚無' + label + '音檔。';
+      const accentLabel = [...accentButtons].find(b => b.dataset.accent === accent).textContent;
+      const label = accentLabel + (accent === 'google' ? '' : gender === 'male' ? '男聲' : '女聲');
+      WordAudio.play(word, {
+        onSource(source) {
+          const titles = {recording:label, google:'Google 英文朗讀', device:'內建英文朗讀', builtin:'內建美式音檔'};
+          audioStatus.textContent = titles[source] + '・' + word;
+        },
+        onend(reason) {
+          if(reason === 'error') audioStatus.textContent = word + ' 的語音播放失敗，請再點一次。';
+        }
+      });
     }
 
     function clearPreviewAudio(){
-      if(window.WordAudio) WordAudio.stop();
+      WordAudio.stop();
       audioStatus.textContent = '';
     }
 
-    function selectAccent(button){
-      accentButton = button;
-      accentButtons.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
-      clearPreviewAudio();
+    function syncVoiceChoice(){
+      accentButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.accent === accent)));
+      voiceButtons.forEach(b => {
+        b.disabled = accent === 'google';
+        b.setAttribute('aria-pressed', String(!b.disabled && b.dataset.voice === gender));
+      });
+    }
+    function chooseVoice(){
+      WordAudio.setProfile(accent === 'google' ? 'google' : accent + '-' + gender);
+      audioStatus.textContent = '';
+      syncVoiceChoice();
       updateExamplePlay();
+      document.querySelectorAll('.game-card[data-href]').forEach(card => {
+        card.href = gameHrefWithVoice(card.getAttribute('href'));
+      });
     }
-    voiceButtons.forEach(button => button.addEventListener('click', () => {
-      voiceButton = button;
-      voiceButtons.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
-      clearPreviewAudio();
-      updateExamplePlay();
-    }));
-    document.addEventListener('click', event => {
-      if(!usButton.contains(event.target)) usClickCount = 0;
-    }, true);
-    accentButtons.forEach(button => button.addEventListener('click', () => {
-      if(button === usButton && indiaButton.hidden){
-        const now = performance.now();
-        if(!usClickCount || now - firstUsClick > 1200){
-          firstUsClick = now;
-          usClickCount = 0;
-        }
-        usClickCount++;
-        if(usClickCount === 2) return;
-        if(usClickCount === 3){
-          usClickCount = 0;
-          clearPreviewAudio();
-          accentPassword.value = '';
-          accentPassword.removeAttribute('aria-invalid');
-          accentError.textContent = '';
-          accentDialog.showModal();
-          accentPassword.focus();
-          return;
-        }
-      }
-      selectAccent(button);
-    }));
-    document.getElementById('accent-cancel').addEventListener('click', () => accentDialog.close());
-    accentDialog.addEventListener('close', () => (indiaButton.hidden ? usButton : indiaButton).focus());
-    document.getElementById('accent-form').addEventListener('submit', event => {
-      event.preventDefault();
-      if(accentPassword.value !== '1999'){
-        accentError.textContent = '密碼錯誤，請再試一次。';
-        accentPassword.setAttribute('aria-invalid', 'true');
-        accentPassword.focus();
-        accentPassword.select();
-        return;
-      }
-      indiaButton.hidden = false;
-      accentDialog.close();
-      selectAccent(indiaButton);
-    });
+    accentButtons.forEach(b => b.addEventListener('click', () => { accent = b.dataset.accent; chooseVoice(); }));
+    voiceButtons.forEach(b => b.addEventListener('click', () => { gender = b.dataset.voice; chooseVoice(); }));
+    syncVoiceChoice();
 
-    // Lesson previews and the practice picker share browser speech for unrecorded words.
-    let previewVoices = [];
-    let previewSpeechPrimed = false;
-
-    function primePreviewSpeech(){
-      if(previewSpeechPrimed||!('speechSynthesis' in window))return;
-      try{
-        const synth=window.speechSynthesis;
-        if(!synth.speaking&&!synth.pending){const warm=new SpeechSynthesisUtterance(' ');warm.lang='en-US';warm.volume=0;synth.speak(warm);}
-        previewSpeechPrimed=true;
-      }catch(e){}
-    }
-
-    function loadPreviewVoices(){
-      try { previewVoices = window.speechSynthesis.getVoices() || []; } catch(e){ previewVoices = []; }
-    }
-    if('speechSynthesis' in window){
-      loadPreviewVoices();
-      try { window.speechSynthesis.addEventListener('voiceschanged', loadPreviewVoices); } catch(e){ window.speechSynthesis.onvoiceschanged = loadPreviewVoices; }
-    }
     function speakPracticeWord(word){
-      if(window.WordAudio?.play(word, {fallback: () => speakPreviewWord(word)})){
-        primePreviewSpeech();
-        return;
-      }
-      speakPreviewWord(word);
-    }
-
-    function speakPreviewWord(word, preferGoogle = false){
-      if(!word || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return false;
-      window.ExampleAudio?.stop();
-      try {
-        const synth = window.speechSynthesis;
-        if(synth.speaking || synth.pending) synth.cancel();
-        const utterance = new SpeechSynthesisUtterance(String(word));
-        utterance.lang = 'en-US';
-        utterance.rate = .85;
-        const googleVoice = preferGoogle && previewVoices.find(v => v.name === 'Google US English');
-        const voice = googleVoice || previewVoices.find(v => v.lang === 'en-US') || previewVoices.find(v => /^en[-_]/i.test(v.lang));
-        if(voice) utterance.voice = voice;
-        synth.speak(utterance);
-        return true;
-      } catch(e){ return false; }
+      WordAudio.play(word);
     }
 
     let openExample = null;
     function examplePlayback(entry){
-      const isIndian = accentButton === indiaButton;
-      const profile = selectedAudioProfile();
+      const isIndian = accent === 'in';
+      const profile = WordAudio.profile;
       if(isIndian && window.ExampleAudio?.has(entry, profile)){
         return { profile, label: '聽例句' };
       }
@@ -938,7 +841,8 @@
         const daily = practicePicker.isDaily(), raw = daily ? practicePicker.raw() : (scope === 'lesson' ? lesson.raw : builtinRaw());
         document.getElementById('game-scope-note').textContent = daily ? `今日已選 ${practicePicker.words().length} 字，換遊戲也沿用這組；記憶翻牌使用獨立題庫。` : '遊戲會帶入你選好的單字；記憶翻牌使用獨立題庫。';
         document.querySelectorAll('.game-card[data-href]').forEach(card => {
-          card.href = raw ? card.dataset.href + '#lessonData=' + encodeURIComponent(raw) : (daily ? '#practice-title' : card.dataset.href);
+          card.href = raw ? gameHrefWithVoice(card.dataset.href) + '#lessonData=' + encodeURIComponent(raw)
+            : daily ? '#practice-title' : gameHrefWithVoice(card.dataset.href);
         });
         // Keep reloads and browser sharing in sync, even when storage is unavailable.
         const menuRaw = daily && raw ? raw : (scope === 'lesson' ? lesson.raw : null);
@@ -968,7 +872,8 @@
         }
         else if(scope === 'lesson' && lesson.raw) raw = lesson.raw;
         else if(scope === 'builtin') raw = builtinRaw();
-        const url = raw ? base + '#lessonData=' + encodeURIComponent(raw) : base;
+        const target = gameHrefWithVoice(base);
+        const url = raw ? target + '#lessonData=' + encodeURIComponent(raw) : target;
         reportCentralView('game');
         location.href = url;
       });

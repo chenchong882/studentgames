@@ -271,13 +271,13 @@
   .boss-hud-phone #bossHint{margin-top:2px;font-size:12px;line-height:1.25;}
   .hidden{display:none !important;}
 </style>
-<link rel="stylesheet" href="game-menu-ui.css">
+<link rel="stylesheet" href="game-menu-ui.css?v=question-voice">
 <link rel="stylesheet" href="game-orientation.css">
 <script src="game-orientation.js" data-all-devices></script>
 <script src="lesson-data.js"></script>
-<script src="game-setup.js"></script>
+<script src="game-setup.js?v=question-voice"></script>
 <script src="game-runtime.js"></script>
-<script src="background-music.js"></script>
+<script src="background-music.js?v=question-voice"></script>
 </head>
 <body>
 <div id="cross">
@@ -380,8 +380,9 @@
 <div id="quiz"><div id="quizCard"><div id="quizTitle">🔐 逃生門驗證</div><div id="quizPrompt"></div><div id="quizChoices"></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script src="../data/word-audio-manifest.js"></script>
-<script src="word-audio.js"></script>
-<script src="round-review.js"></script>
+<script src="../data/word-audio-profiles.js"></script>
+<script src="word-audio.js?v=question-voice"></script>
+<script src="round-review.js?v=question-voice"></script>
 <script>
 'use strict';
 /* ============ 工具 ============ */
@@ -430,7 +431,7 @@ try{
 let AC=null,master=null,noiseBuf=null;
 RoundReview.setAudioContext(()=>AC);
 function ensureAudio(){
-  if(AC){if(AC.state==='suspended')AC.resume();return;}
+  if(AC){if(AC.state==='suspended'&&!WordAudio.holdsContext())AC.resume();return;}
   AC=new (window.AudioContext||window.webkitAudioContext)();
   master=AC.createGain();master.gain.value=0.4;master.connect(AC.destination);
   noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);
@@ -470,7 +471,7 @@ const sndWave=()=>{tone(330,0.14,0.18,'square');setTimeout(()=>tone(495,0.16,0.2
 const sndShield=()=>{tone(480,0.11,0.25,'sine');setTimeout(()=>tone(840,0.24,0.28,'sine'),100);};
 const sndGrenade=()=>{noiseSnd(.42,1500,70,.55);tone(75,.35,.34,'sawtooth',38);};
 const sndCrateBreak=()=>{noiseSnd(.2,1250,120,.48,'bandpass');tone(145,.14,.28,'triangle',62);setTimeout(()=>noiseSnd(.12,780,90,.3,'lowpass'),75);};
-let bgmAudio=null,bgmFade=null,speechToken=0,activeUtterance=null,voices=[];
+let bgmAudio=null,bgmFade=null;
 function ensureBgmAudio(){
   if(bgmAudio)return bgmAudio;
   bgmAudio=new Audio('../assets/music/Blocky Sunrise.mp3');bgmAudio.loop=true;bgmAudio.preload='auto';bgmAudio.volume=0;return bgmAudio;
@@ -481,37 +482,17 @@ function fadeBgm(to,ms,onDone){
   bgmFade=setInterval(()=>{i++;a.volume=Math.min(1,Math.max(0,from+d*i));if(i>=steps){clearInterval(bgmFade);if(onDone)onDone();}},30);
 }
 function startBgm(){
-  const a=ensureBgmAudio();a.volume=0;GameMusic.play(a);fadeBgm(.6,900);
+  const a=ensureBgmAudio();a.volume=0;GameMusic.play(a);fadeBgm(.22,900);
 }
 function stopBgm(){
   if(!bgmAudio)return;
   GameMusic.cancelRetry(bgmAudio);
   fadeBgm(0,500,()=>{try{bgmAudio.pause();}catch(e){}});
 }
-function refreshVoices(){try{voices=speechSynthesis.getVoices()||[];}catch(e){voices=[];}}
-refreshVoices();
-try{speechSynthesis.addEventListener('voiceschanged',refreshVoices);}catch(e){}
-function pickEnglishVoice(){
-  return voices.find(x=>/^en[-_]?US/i.test(x.lang))||voices.find(x=>/^en/i.test(x.lang))||null;
-}
-function speakWord(word,fallbackOnly){
-  if(!fallbackOnly&&window.WordAudio&&WordAudio.play(word,{fallback:()=>speakWord(word,true)}))return;
-  if(!word||!('speechSynthesis' in window))return;
-  const token=++speechToken, ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||
-    (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  try{
-    const s=speechSynthesis;if(s.speaking||s.pending)s.cancel();
-    if(ios&&AC&&AC.state==='running')AC.suspend();
-    const u=new SpeechSynthesisUtterance(word);activeUtterance=u;
-    const v=pickEnglishVoice();if(v)u.voice=v;u.lang='en-US';u.rate=.85;u.pitch=1;
-    const restore=()=>{if(token!==speechToken)return;if(ios&&AC&&AC.state==='suspended')AC.resume();};
-    u.onend=restore;u.onerror=restore;s.speak(u);setTimeout(restore,3500);
-  }catch(e){if(ios&&AC&&AC.state==='suspended')AC.resume();}
-}
-function speakQuestionTwice(word){
+function speakGunQuestion(){
   const question=targetWord;
-  speakWord(word);
-  setTimeout(()=>{if(playing&&!paused&&captureActive&&targetWord===question&&!(window.WordAudio&&WordAudio.isPlaying()))speakWord(word);},3000);
+  if(!captureActive||!question)return;
+  WordAudio.question(question.word,{isCurrent:()=>playing&&!paused&&captureActive&&targetWord===question});
 }
 
 /* ============ 像素材質（canvas 產生，無外部圖檔） ============ */
@@ -1554,9 +1535,9 @@ function setQuestion(say=true){
   if(roundUsesPic)questionEl.textContent='🔊 題目：'+targetWord.word;
   else questionEl.textContent=roundKind==='listen'?'🔊 聽發音找英文':('🔊 題目：'+targetWord.chinese);
   questionEl.title='點擊重播 '+targetWord.word;questionEl.setAttribute('aria-label','重播英文單字 '+targetWord.word);
-  if(say)speakQuestionTwice(targetWord.word);assignHouseAnswers();
+  assignHouseAnswers();if(say)speakGunQuestion();
 }
-function replayQuestionWord(){if(playing&&!paused&&targetWord)speakWord(targetWord.word);}
+function replayQuestionWord(){if(playing&&!paused&&captureActive&&targetWord)WordAudio.replay(targetWord.word);}
 const questionTouches=new Map();
 questionEl.addEventListener('click',replayQuestionWord);
 questionEl.addEventListener('touchstart',e=>{
@@ -1645,6 +1626,7 @@ function onHouseCorrect(h){
   if(boss&&boss.userData.bossShield>0){
     boss.userData.bossShield--;sndShield();
     if(boss.userData.bossShield<=0){
+      WordAudio.stop();
       slowT=1.1;captureActive=false;captureHudEl.style.display='none';boss.userData.bossRage=boss.userData.secondShield;
       setZombieLabel(boss,boss.userData.bossRage?'👑 最終狂暴！':'👑 護盾破除！','#cf4c3e');showObjective(healText+'⚡ 護盾破除了！集中火力攻擊 BOSS');
     }else{
@@ -1661,7 +1643,7 @@ function onHouseWrong(h){
   if(hp<=(armorT>0?Math.ceil(wrongDamage*.5):wrongDamage))RoundReview.endQuestion();
   registerWrong();hurt(wrongDamage,{x:h.cx,z:h.cz});if(!playing)return;
   spawnNearHouse(h,3);showObjective('❌ 佔領錯誤：扣血，屋外出現增援！同一題重新洗牌');
-  assignHouseAnswers();captureCooldown=1.4;if(gameMode==='simple'||roundKind==='listen')speakQuestionTwice(targetWord.word);
+  assignHouseAnswers();captureCooldown=1.4;if(gameMode==='simple'||roundKind==='listen')WordAudio.replay(targetWord.word);
 }
 function onQuestionTimeout(){
   RoundReview.unanswered();
@@ -2096,8 +2078,7 @@ function startGame(){
   if(!playing) startBgm();
   ensureAudio();
   RoundReview.reset();
-  if(window.WordAudio)WordAudio.unlock();
-  try{const u=new SpeechSynthesisUtterance(' ');u.lang='en-US';u.volume=0;speechSynthesis.speak(u);}catch(e){}
+  WordAudio.unlock();
   overlay.classList.add('hidden');
   if(!playing){
     document.getElementById('modePanel').classList.add('hidden');document.getElementById('modeHint').classList.add('hidden');
@@ -2201,6 +2182,7 @@ function pauseGame(){
 function resumeGame(){
   if(!playing||!paused||matchMedia('(orientation:portrait)').matches)return;
   paused=false;pauseOverlay.classList.add('hidden');startBgm();lastT=performance.now();
+  speakGunQuestion();
   if(!isTouch)renderer.domElement.requestPointerLock();
 }
 function returnToMainMenu(){
