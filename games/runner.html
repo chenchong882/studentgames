@@ -394,7 +394,7 @@
   </div>
 
   <div class="screen hidden" id="overScreen">
-    <h1>🏁 遊戲結束</h1>
+    <h1 id="runResultTitle">🏁 遊戲結束</h1>
     <div class="stats">
       <div class="stat"><div class="num" id="stScore">0</div><div class="lbl">本局分數</div></div>
       <div class="stat"><div class="num" id="stPassed">0</div><div class="lbl">通過障礙</div></div>
@@ -757,7 +757,7 @@ const MAX_LIVES = 5;
 let score, lives, combo, passed, gateNum, gateCorrect, wrongAnswers;
 let lane, jumpStart, slideStart, speed, roadY, surviveTimer, slowUntil, themeIdx;
 let timeScale = 1, runTime = 0, crashRemaining = 0;
-let obstacles = [], decks = {}, sinceGate, reflexTarget, nextIn, shownHints, hudGate;
+let obstacles = [], sinceGate, reflexTarget, nextIn, shownHints, hudGate, questionsDone;
 let slideHeld = false;   // 是否正按住「下」持續滑行
 
 function isJumping(at = runTime){
@@ -865,11 +865,17 @@ function runSpeed(){
   const h = runnerMode === 'hard';
   return Math.min((h ? 545 : 470) + (h ? 65 : 55) * Math.floor(gateNum / 5), h ? 980 : 950);
 }
+// 數的是題目考的字，內建反義詞題以題幹中的單字計次。
+const questionLimit = GameData.createWordQuestionLimit(raw =>
+  raw.say || raw.q.match(/^([A-Za-z]+) 的(?:中文|反義詞)是/)?.[1] || raw.opts[raw.a]);
 function drawQuestion(){
   const n = gateNum + 1;
   const diff = n <= 5 ? 'easy' : n <= 10 ? 'medium' : 'hard';
-  if (!decks[diff] || decks[diff].length === 0) decks[diff] = shuffle(BANK[diff].slice());
-  const raw = decks[diff].pop();
+  let raw = questionLimit.draw(BANK[diff]);
+  if (!raw && BANK === DEFAULT_RUNNER_BANK) {
+    raw = questionLimit.draw(Object.keys(BANK).filter(key => key !== diff).flatMap(key => BANK[key]));
+  }
+  if (!raw) return null;
   const correctText = raw.opts[raw.a];
   // 要反覆唸的英文單字：題庫明確標 say 就照用（看圖選字標 '' = 靜音），否則正解是英文時拿來唸
   const say = ('say' in raw) ? raw.say : (/^[A-Za-z][A-Za-z .'\-]*$/.test(correctText) ? correctText : '');
@@ -922,8 +928,9 @@ function spawnBlock(){
   addObstacle(o);
 }
 function spawnGate(){
-  const o = obRoot('gate');
   const q = drawQuestion();
+  if (!q) return false;
+  const o = obRoot('gate');
   o.q = q; o.answerDir = q.answerDir; o.choice = null; o.acted = false; o.slowed = false;
   const pc = THEMES[themeIdx].pillar;
   // 門框：四根柱子 + 頂梁
@@ -943,11 +950,16 @@ function spawnGate(){
   if (gateNum === 0) o.labels[q.answerDir].classList.add('correctHint');
   addObstacle(o);
   refreshHud();
+  return true;
 }
 
 function spawnNext(){
   if (sinceGate >= reflexTarget) {
-    spawnGate();
+    if (!spawnGate()) {
+      questionsDone = true;
+      nextIn = Infinity;
+      return;
+    }
     sinceGate = 0;
     reflexTarget = 2 + Math.floor(Math.random() * 3);   // 下一輪 2~4 個反射障礙
   } else {
@@ -1130,6 +1142,7 @@ function loop(now){
     crashRemaining -= rawDt;
     if (crashRemaining <= 0) {
       if (lives <= 0) gameOver();
+      else if (questionsDone && !nearestGate()) gameOver(true);
       else { char.classList.remove('crashed'); jumpStart = -9999; slideStart = -9999; state = 'play'; }
     }
     requestAnimationFrame(loop); return;
@@ -1199,6 +1212,7 @@ function loop(now){
       }
       if (o.dist < OB_KILL_Z) { o.el.remove(); obstacles.splice(i, 1); }
     }
+    if (state === 'play' && questionsDone && !nearestGate()) gameOver(true);
     updateAction();
   }
   requestAnimationFrame(loop);
@@ -1309,7 +1323,7 @@ function startGame(){
   paused = false; $('pauseScreen').classList.add('hidden'); last = performance.now();
   sinceGate = 0; reflexTarget = 3; nextIn = 500;
   if (runnerPool) rebuildRunnerBank();   // 套用本局選的模式與全圖檔開關
-  decks = {}; shownHints = new Set(); themeIdx = -1;
+  questionLimit.reset(); questionsDone = false; shownHints = new Set(); themeIdx = -1;
   applyTheme();
   decos.forEach((d, i) => { d.dist = decoStartDist(i); d.el.textContent = decoEmoji(); });
   $('score').textContent = '0';
@@ -1321,7 +1335,7 @@ function startGame(){
   state = 'play';
 }
 
-function gameOver(){
+function gameOver(completedWords = false){
   if(window.WordAudio)WordAudio.stop();
   state = 'over';
   stopBgm();
@@ -1338,6 +1352,7 @@ function gameOver(){
   $('stPassed').textContent = passed;
   $('stAcc').textContent = acc + '%';
   $('stBest').textContent = best;
+  $('runResultTitle').textContent = completedWords ? '🏁 本局單字已練完' : '🏁 遊戲結束';
   const ul = $('wrongList');
   ul.innerHTML = '';
   if (wrongAnswers.length === 0) {
@@ -1466,7 +1481,6 @@ function rebuildRunnerBank(){
   const side=null;
   const gen = runnerPool && makeRunnerBank(runnerPool, main, side);
   BANK = gen || DEFAULT_RUNNER_BANK;
-  decks = {};
 }
 function applyRunnerData(payload){
   payload = GameData.prepare(payload);

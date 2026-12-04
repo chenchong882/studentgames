@@ -137,7 +137,7 @@
     <div class="overlay" id="overlay">
         <section class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
             <h2 id="dialogTitle">單字獵人</h2>
-            <div class="game-intro-line" style="color:#475569"><span id="dialogText">拖出藏在字母格裡的單字！</span><details class="game-info" id="wordHuntInfo"><summary aria-label="查看詳細玩法">!</summary><div class="game-info-panel"><h2>🔎 詳細玩法</h2>從第一個字母拖到最後一個字母，橫、直、斜線都可以。<br>點上方單字可以聽英文發音並選定提示目標；3 關合計可提示 3 次。<br>共有 <b>3 關</b>，每關都會重新計時並給 1～5 顆星。<br>第 1 關 2 分鐘內、第 2 關 3 分鐘內、第 3 關 4 分鐘內可拿滿 5 顆星；超過門檻會依完成時間逐級遞減。</div></details></div>
+            <div class="game-intro-line" style="color:#475569"><span id="dialogText">拖出藏在字母格裡的單字！</span><details class="game-info" id="wordHuntInfo"><summary aria-label="查看詳細玩法">!</summary><div class="game-info-panel"><h2>🔎 詳細玩法</h2>從第一個字母拖到最後一個字母，橫、直、斜線都可以。<br>點上方單字可以聽英文發音並選定提示目標；本局合計可提示 3 次。<br>最多 <b>3 關</b>，每關都會重新計時並給 1～5 顆星。<br>第 1 關 2 分鐘內、第 2 關 3 分鐘內、第 3 關 4 分鐘內可拿滿 5 顆星；超過門檻會依完成時間逐級遞減。</div></details></div>
             <div class="stars" id="dialogStars" hidden></div>
             <div class="result-list" id="resultList" hidden></div>
             <div class="total" id="totalStars" hidden></div>
@@ -759,20 +759,19 @@
         }
 
         function buildLevelsFromWords(words) {
-            const pool = words.slice();
-            for (let index = pool.length - 1; index > 0; index -= 1) {
-                const swapIndex = Math.floor(Math.random() * (index + 1));
-                [pool[index], pool[swapIndex]] = [pool[swapIndex], pool[index]];
-            }
-            let cursor = 0;
-            return [3, 4, 5].map((wanted) => {
-                const count = Math.min(wanted, pool.length);
+            const questionLimit = GameData.createWordQuestionLimit();
+            let remaining = words.length * GameData.maxQuestionsPerWord;
+            const levelSizes = [3, 4, 5].slice(0, remaining);
+            return levelSizes.map((wanted, index) => {
+                const laterLevels = levelSizes.length - index - 1;
+                const count = Math.min(wanted, words.length, remaining - laterLevels);
                 const levelWords = [];
                 while (levelWords.length < count) {
-                    const item = pool[cursor % pool.length];
-                    cursor += 1;
-                    if (!levelWords.some((entry) => entry.word === item.word)) levelWords.push(item);
+                    const item = questionLimit.draw(words.filter(word => !levelWords.includes(word)));
+                    if (!item) break;
+                    levelWords.push(item);
                 }
+                remaining -= levelWords.length;
                 return { words: levelWords };
             });
         }
@@ -814,7 +813,7 @@
             hintButton.hidden = true;
             updateHintButton();
             dialogTitle.textContent = '單字獵人';
-            dialogText.textContent = `題庫 ${words.length} 字，本局最多抽 ${Math.min(12, words.length)} 個不同單字，分 3 關練習。`;
+            dialogText.textContent = `題庫 ${words.length} 字，本局最多抽 ${Math.min(12, words.length)} 個不同單字，分 ${gameLevels.length} 關練習。`;
             wordHuntInfo.hidden = false;
             dialogStars.hidden = true;
             resultList.hidden = true;
@@ -877,7 +876,7 @@
 
 GameSetup.register({
   id:'wordhunt', shell:'#overlay', start:'#dialogButton', host:'#dialog', before:'.dialog-actions', pause:'#pauseButton', count:()=>wordPool.length,
-  fixedType:'單字搜尋：共 3 關，拖出字母格中的單字；本遊戲沒有圖片選答或難度設定。'
+  fixedType:'單字搜尋：最多 3 關，拖出字母格中的單字。'
 });
 </script>
 </body>

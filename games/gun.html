@@ -1430,9 +1430,7 @@ let wave=0,targetWord=null,roundKind='word',roundUsesPic=false,combo=0,weaponLev
 const CAPTURE_SECONDS=10,QUESTION_SECONDS=38;
 let captureHouse=null,questionT=QUESTION_SECONDS,captureActive=false,captureCooldown=0,roundTransition=false,transitionT=0;
 const captureHudEl=document.getElementById('captureHud'),captureTextEl=document.getElementById('captureText'),captureTrackEl=document.getElementById('captureTrack'),captureFillEl=document.getElementById('captureFill'),houseWordEl=document.getElementById('houseWord');
-function pickWord(except){
-  const list=VOCAB.filter(x=>x!==except);return (list.length?list:VOCAB)[(rnd(list.length||1))|0];
-}
+const questionLimit=GameData.createWordQuestionLimit();
 let objectiveNoticeT=0;
 function showObjective(text){objectiveEl.textContent=text;objectiveNoticeT=5;objectiveEl.classList.add('notice');}
 function showBossSurprise(){
@@ -1530,12 +1528,15 @@ function assignHouseAnswers(){
 }
 function setQuestion(say=true){
   if(window.WordAudio)WordAudio.stop();
-  const words=questionWords(),pool=words.filter(w=>wordKey(w)!==wordKey(targetWord));targetWord=(pool.length?pool:words)[(rnd((pool.length?pool:words).length))|0];
+  if(roundUsesPic&&GameSetup.kind(hasImageVocab())==='mixed')roundUsesPic=questionWords().some(questionLimit.canAsk);
+  targetWord=questionLimit.draw(questionWords());
+  if(!targetWord){finishDefense(true);return false;}
   RoundReview.begin({prompt:roundUsesPic?targetWord.word:targetWord.chinese,answer:targetWord.word,meaning:targetWord.chinese});
   if(roundUsesPic)questionEl.textContent='🔊 題目：'+targetWord.word;
   else questionEl.textContent=roundKind==='listen'?'🔊 聽發音找英文':('🔊 題目：'+targetWord.chinese);
   questionEl.title='點擊重播 '+targetWord.word;questionEl.setAttribute('aria-label','重播英文單字 '+targetWord.word);
   assignHouseAnswers();if(say)speakGunQuestion();
+  return true;
 }
 function replayQuestionWord(){if(playing&&!paused&&captureActive&&targetWord)WordAudio.replay(targetWord.word);}
 const questionTouches=new Map();
@@ -1594,7 +1595,9 @@ function beginWave(){
   wave++;roundKind=wave===7?'boss':(document.getElementById('gun-listening').checked?'listen':'word');
   roundUsesPic=pickRoundUsesPic();
   waveEl.textContent='🌊 第 '+wave+' 波';
-  setNight(wave>=5);setQuestion(true);sndWave();spawnWaveThreats();
+  setNight(wave>=5);
+  if(!setQuestion(true))return;
+  sndWave();spawnWaveThreats();
   if(roundKind==='boss'){
     const shield=gameMode==='hard'?4:3;
     showObjective('👑 進正確小屋守滿 '+CAPTURE_SECONDS+' 秒，完成 '+shield+' 次即可破盾');
@@ -1630,7 +1633,9 @@ function onHouseCorrect(h){
       slowT=1.1;captureActive=false;captureHudEl.style.display='none';boss.userData.bossRage=boss.userData.secondShield;
       setZombieLabel(boss,boss.userData.bossRage?'👑 最終狂暴！':'👑 護盾破除！','#cf4c3e');showObjective(healText+'⚡ 護盾破除了！集中火力攻擊 BOSS');
     }else{
-      setZombieLabel(boss,'👑 BOSS 護盾 ×'+boss.userData.bossShield,'#7d47b8');setQuestion(true);showObjective(healText+'BOSS 護盾剩 '+boss.userData.bossShield+' 層');
+      setZombieLabel(boss,'👑 BOSS 護盾 ×'+boss.userData.bossShield,'#7d47b8');
+      if(!setQuestion(true))return;
+      showObjective(healText+'BOSS 護盾剩 '+boss.userData.bossShield+' 層');
     }
     updateBossHud(boss);
     return;
@@ -1648,7 +1653,8 @@ function onHouseWrong(h){
 function onQuestionTimeout(){
   RoundReview.unanswered();
   registerWrong();for(const z of zombies)if(z.userData.alive&&z!==boss){z.userData.enrage=Math.max(z.userData.enrage,gameMode==='hard'?7:6);setRageVisual(z,true);}
-  spawnCrowd(3);showObjective('⏰ 超時：全場殭屍短暫狂暴，題目與小屋重新洗牌！');setQuestion(true);captureCooldown=1.4;
+  spawnCrowd(3);showObjective('⏰ 超時：全場殭屍短暫狂暴，題目與小屋重新洗牌！');
+  if(setQuestion(true))captureCooldown=1.4;
 }
 function insideHouse(h){
   const heightLimit=gameMode==='hard'?h.h:1.4;
@@ -1687,7 +1693,8 @@ function updateCapture(dt){
 function triggerBossSecondShield(g){
   const u=g.userData;u.secondShield=true;u.hp=Math.ceil(u.maxHp*.5);u.bossShield=u.bossShieldMax=gameMode==='hard'?3:2;u.burnT=0;
   setZombieLabel(g,'👑 第二護盾 ×'+u.bossShield,'#7d47b8');
-  showBossSurprise();showObjective('🧟 最終屍潮來襲！守住正確小屋，再答對 '+u.bossShield+' 題破除第二護盾！');setQuestion(true);
+  if(!setQuestion(true))return;
+  showBossSurprise();showObjective('🧟 最終屍潮來襲！守住正確小屋，再答對 '+u.bossShield+' 題破除第二護盾！');
   spawnCrowd(6);updateBossHud(g);sndShield();sndWave();
 }
 function updateBossHud(g){
@@ -1728,9 +1735,12 @@ function activateGate(){
   beam.position.y=12;exitGate.add(beam);exitGate.position.set(0,0,-11.2);scene.add(exitGate);
 }
 function openGateQuiz(){
-  if(gateOpen||!gateReady)return;paused=true;resetTouchControls();
+  if(gateOpen||!gateReady)return;
+  const answer=questionLimit.draw(VOCAB);
+  if(!answer){finishDefense(true);return;}
+  paused=true;resetTouchControls();
   if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();
-  const answer=pickWord(),choices=[answer];while(choices.length<3){const w=pickWord(answer);if(!choices.includes(w))choices.push(w);}
+  const choices=[answer,...VOCAB.filter(w=>w!==answer).sort(()=>rnd(-1,1)).slice(0,2)];
   choices.sort(()=>rnd(-1,1));document.getElementById('quizPrompt').textContent='「'+answer.chinese+'」的英文是？';
   const box=document.getElementById('quizChoices');box.innerHTML='';
   for(const w of choices){const b=document.createElement('button');b.type='button';b.className='choiceBtn';b.textContent=w.word;b.onclick=()=>{
@@ -1993,15 +2003,17 @@ function hurt(amount,from){
   if(damage>0&&undamagedKills>0&&undamagedKills<STREAK_GOAL){undamagedKills=0;updateStreakUI();}
   document.getElementById('hpFill').style.width=hp+'%';sndHurt();
   const f=document.getElementById('damageFlash');f.classList.remove('show');void f.offsetWidth;f.classList.add('show');
-  if(hp<=0){
-    if(window.WordAudio)WordAudio.stop();
-    playing=false;paused=true;resetTouchControls();clearEnemyArrows();stopBgm();
-    if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();
-    document.getElementById('btnPause').classList.add('hidden');
-    overlay.innerHTML='<h1>💀 小鎮失守</h1><div class="sub">T R Y &nbsp; A G A I N</div><p>擊殺 '+kills+' 隻 ・ 撐到第 '+wave+' 波</p><p class="go">看清屋頂字牌，進正確小屋守住 10 秒！</p><button class="actionBtn" type="button" onclick="location.reload()">↻ 再試一次</button>';
-    overlay.classList.remove('hidden');
-    RoundReview.show('📚 守城本局學習回顧');
-  }
+  if(hp<=0)finishDefense();
+}
+function finishDefense(questionsDone=false){
+  if(window.WordAudio)WordAudio.stop();
+  playing=false;paused=true;captureActive=false;resetTouchControls();clearEnemyArrows();stopBgm();
+  if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();
+  document.getElementById('btnPause').classList.add('hidden');
+  const title=questionsDone?'本局單字已練完':'💀 小鎮失守';
+  overlay.innerHTML='<h1>'+title+'</h1><div class="sub">T R Y &nbsp; A G A I N</div><p>擊殺 '+kills+' 隻 ・ 撐到第 '+wave+' 波</p><p class="go">看清屋頂字牌，進正確小屋守住 10 秒！</p><button class="actionBtn" type="button" onclick="location.reload()">↻ 再試一次</button>';
+  overlay.classList.remove('hidden');
+  RoundReview.show('📚 守城本局學習回顧');
 }
 const ray=new THREE.Raycaster();
 ray.near=.05;ray.far=250;             // 槍模型已排除命中，貼近殭屍也能射到
@@ -2084,6 +2096,7 @@ function startGame(){
     document.getElementById('modePanel').classList.add('hidden');document.getElementById('modeHint').classList.add('hidden');
     document.getElementById('banner').classList.add('hidden');
     reserve=gameMode==='hard'?60:30;
+    questionLimit.reset();
     playing=true;survivalSeconds=0;setupFixedAmmo();setWeaponLevel(0);updateWeaponUI();updAmmo();updGrenades();beginWave();
   }
   paused=false;

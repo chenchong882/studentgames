@@ -2,6 +2,8 @@
 window.GameData = (() => {
   let blocked = false, current = null, receiptKey = "";
   const text = value => typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
+  const wordKey = word => text(typeof word === 'object' ? word?.word || word?.en : word).toLowerCase();
+  const maxQuestionsPerWord = 2;
   function prepare(payload) {
     if (!payload || typeof payload !== 'object') return { words:[], _rawCount:0 };
     const source = Array.isArray(payload.words) ? payload.words : [];
@@ -18,10 +20,41 @@ window.GameData = (() => {
   function uniqueWords(words) {
     const seen = new Set();
     return words.filter(w => {
-      const key = text(w.word || w.en).toLowerCase();
+      const key = wordKey(w);
       if (!key || seen.has(key)) return false;
       seen.add(key); return true;
     });
+  }
+  function createWordQuestionLimit(getWord = entry => entry) {
+    const counts = new Map();
+    let previous = '';
+    const keyFor = entry => wordKey(getWord(entry));
+    function canAsk(entry) {
+      const key = keyFor(entry);
+      return Boolean(key) && (counts.get(key) || 0) < maxQuestionsPerWord;
+    }
+    function record(entry) {
+      const key = keyFor(entry);
+      const count = counts.get(key) || 0;
+      if (!key || count >= maxQuestionsPerWord) return false;
+      counts.set(key, count + 1);
+      previous = key;
+      return true;
+    }
+    function draw(pool) {
+      const eligible = pool.filter(canAsk);
+      const unseen = eligible.filter(entry => !counts.has(keyFor(entry)));
+      const different = eligible.filter(entry => keyFor(entry) !== previous);
+      const choices = unseen.length ? unseen : different.length ? different : eligible;
+      if (!choices.length) return null;
+      const entry = choices[Math.floor(Math.random() * choices.length)];
+      return record(entry) ? entry : null;
+    }
+    function reset() {
+      counts.clear();
+      previous = '';
+    }
+    return { canAsk, record, draw, reset };
   }
   function picturePool(words) {
     const counts = new Map();
@@ -72,5 +105,6 @@ window.GameData = (() => {
     } catch(e) {}
     report(prepare(null), [], 1, '#lesson-data-missing', '題庫格式無法讀取。');
   });
-  return { prepare, uniqueWords, picturePool, report, current:() => current, ready:() => !blocked };
+  return { prepare, uniqueWords, picturePool, createWordQuestionLimit, maxQuestionsPerWord,
+    report, current:() => current, ready:() => !blocked };
 })();

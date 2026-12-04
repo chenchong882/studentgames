@@ -1918,6 +1918,7 @@ class Game {
     this._timerInterval = null;
     this.targetWord  = '';
     this.wordsLeft   = [];
+    this.questionLimit = GameData.createWordQuestionLimit();
     this.solvedCount = 0;  // correct houses destroyed this level
     this.clearGoal   = 5;  // destroy this many to clear (set per level)
     this.wrongAtt    = 0;  // wrong attempts this target
@@ -1926,7 +1927,7 @@ class Game {
     this.perfectScore= 0;  // 完美基準分：每題滿分＋完美連擊＋過關獎勵的理論上限
     this.questionFrames = 0; this.nextTargetPending = false;
     this.qStartT     = 0;  // 本題開始計時的時間戳（performance.now）
-    this.endless     = false; // 按過「繼續」後 = true，之後打完不再跳結算
+    this.continuing  = false;
     this.levelClearT = 0;  // countdown before moving to next level
     this.planeRespawnT = 0;
     this._prevPhase  = 'playing'; // for pause/resume
@@ -1953,6 +1954,7 @@ class Game {
     WordAudio.unlock();
     Audio.init();
     RoundReview.reset();
+    this.questionLimit.reset();
     this._reshuffleRound();   // 套用題型後重洗本局單字。
     const allow = allowedBombModes();
     if (!allow.includes(mode)) mode = allow[0];   // 依題庫來源 clamp
@@ -1966,7 +1968,7 @@ class Game {
     this.streak       = 0;
     this.totalCorrect = 0;
     this.perfectScore = 0;
-    this.endless      = false;
+    this.continuing   = false;
     this.bombsLeft = CFG.BOMBS_PER_LEVEL;
     this.planeRespawnT = 0;
     this.phase     = 'playing';
@@ -2024,10 +2026,15 @@ class Game {
     this.lvIdx = 0;
   }
 
-  // 結算後按「繼續」：開啟無限模式，保留分數/愛心/時間接著玩
-  continueEndless() {
+  hasQuestionsLeft() {
+    return LEVELS.some(level => level.words.some(this.questionLimit.canAsk));
+  }
+
+  // 結算後按「繼續」會保留本局成績與出題次數。
+  continueGame() {
+    if (!this.hasQuestionsLeft()) return;
     Audio.startBgm();
-    this.endless = true;
+    this.continuing = true;
     this._reshuffleRound();
     this.phase = 'playing';
     this.plane.reset();
@@ -2037,19 +2044,19 @@ class Game {
 
   _loadLevel() {
     if (window.WordAudio) WordAudio.stop();
+    while (LEVELS[this.lvIdx] && !LEVELS[this.lvIdx].words.some(this.questionLimit.canAsk)) this.lvIdx++;
     const lv = LEVELS[this.lvIdx];
     if (!lv) {
-      // 無限模式：打完題庫全部關卡就重洗接著玩，不再跳結算
-      if (this.endless) { this._reshuffleRound(); return this._loadLevel(); }
+      if (this.continuing && this.hasQuestionsLeft()) { this._reshuffleRound(); return this._loadLevel(); }
       this.phase = 'victory'; clearInterval(this._timerInterval); Audio.stopBgm(); this._initVictoryConfetti();
       showVictoryReview(this);
       return;
     }
     this.nextTargetPending = false;
-    this.wordsLeft = [...lv.words];
+    this.wordsLeft = lv.words.filter(this.questionLimit.canAsk);
     this.solvedCount = 0;
     // 留最後兩間不打：5 間打掉 3 間就通關，避免剩兩間時答案太好猜。
-    this.clearGoal = Math.max(1, lv.words.length - 2);
+    this.clearGoal = Math.min(this.wordsLeft.length, Math.max(1, lv.words.length - 2));
     this.bombs = []; this.missiles = []; this.shells = []; this.exps = []; this.floats = [];
     this.turretFireT = Math.floor(lerp(CFG.TURRET_FIRE_MIN, CFG.TURRET_FIRE_MAX, Math.random())) + 90;
     this.wrongAtt  = 0;
@@ -2099,9 +2106,8 @@ class Game {
 
   _nextTarget() {
     if (window.WordAudio) WordAudio.stop();
-    if (this.wordsLeft.length === 0) { this._levelClear(); return; }
-    const i = Math.floor(Math.random() * this.wordsLeft.length);
-    this.targetWord = this.wordsLeft[i];
+    this.targetWord = this.questionLimit.draw(this.wordsLeft);
+    if (!this.targetWord) { this._levelClear(); return; }
     this.qType = this._pickQType();
     RoundReview.begin({prompt:this.qType==='cn2en'?chineseForWord(this.targetWord):this.targetWord,answer:this.targetWord,meaning:chineseForWord(this.targetWord)});
     this.wrongAtt = 0;
@@ -2560,6 +2566,7 @@ let game       = new Game();
 const victoryScreen = document.getElementById('bomb-victory');
 const victoryActions = victoryScreen.querySelector('.bomb-victory-actions');
 const victoryContinue = document.getElementById('bomb-victory-continue');
+const victoryRetry = document.getElementById('bomb-victory-retry');
 let disposeVictoryOffer = null;
 
 function showVictoryReview(finishedGame) {
@@ -2568,7 +2575,8 @@ function showVictoryReview(finishedGame) {
   const showActions = () => {
     if (game !== finishedGame || game.phase !== 'victory') return;
     victoryActions.hidden = false;
-    victoryContinue.focus({preventScroll:true});
+    victoryContinue.hidden = !finishedGame.hasQuestionsLeft();
+    (victoryContinue.hidden ? victoryRetry : victoryContinue).focus({preventScroll:true});
   };
   disposeVictoryOffer = RoundReview.offer('📚 炸彈英文本局學習回顧', {
     stars:computeStars(finishedGame),offerMount:victoryScreen,onSkip:showActions,onComplete:showActions,
@@ -2576,8 +2584,8 @@ function showVictoryReview(finishedGame) {
 }
 
 victoryScreen.addEventListener('keydown',e=>e.stopPropagation());
-victoryContinue.onclick=()=>{ if (game.phase === 'victory') game.continueEndless(); };
-document.getElementById('bomb-victory-retry').onclick=()=>{
+victoryContinue.onclick=()=>{ if (game.phase === 'victory') game.continueGame(); };
+victoryRetry.onclick=()=>{
   if (game.phase !== 'victory') return;
   const m = game.mode;
   game = new Game(); resizeCanvas();

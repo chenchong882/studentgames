@@ -31,29 +31,22 @@
     if (pool.length < 3) return [];
     const choiceKey = picture ? entry => entry.emoji : entry => entry.chinese.toLocaleLowerCase();
     const deck = [];
-    let previous = '';
+    const questionLimit = GameData.createWordQuestionLimit();
     while (deck.length < count) {
-      const bag = shuffle(pool);
-      if (bag[0].word === previous)
-        [bag[0], bag[1]] = [bag[1], bag[0]];
-      for (const answer of bag) {
-        const distractors = [], used = new Set([choiceKey(answer)]);
-        const candidates = shuffle(pool);
-        for (const candidate of candidates) {
-          const key = choiceKey(candidate);
-          if (candidate.word === answer.word || used.has(key))
-            continue;
-          used.add(key);
-          distractors.push(candidate);
-          if (distractors.length === 2)
-            break;
-        }
-        const choices = shuffle([answer, ...distractors]);
-        deck.push({ answer, choices, correctLane: choices.indexOf(answer), picture });
-        if (deck.length === count)
+      const answer = questionLimit.draw(pool);
+      if (!answer) break;
+      const distractors = [], used = new Set([choiceKey(answer)]);
+      for (const candidate of shuffle(pool)) {
+        const key = choiceKey(candidate);
+        if (candidate.word === answer.word || used.has(key))
+          continue;
+        used.add(key);
+        distractors.push(candidate);
+        if (distractors.length === 2)
           break;
       }
-      previous = bag[bag.length - 1].word;
+      const choices = shuffle([answer, ...distractors]);
+      deck.push({ answer, choices, correctLane: choices.indexOf(answer), picture });
     }
     return deck;
   }

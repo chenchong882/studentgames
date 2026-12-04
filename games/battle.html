@@ -637,7 +637,8 @@ let picPool = [];              // wordPool 中帶 emoji 的字（圖片題用）
 let vocabQuestions = [];
 let grammarQuestions = [];
 let fillQuestions = [];        // 內建單字的英文填空題（與文法題同屬「強化值題」）
-let queues = {};               // 各題庫的輪替佇列：{ vocab, fill, grammar }
+let grammarQueue;
+const questionLimit = GameData.createWordQuestionLimit(question => question.audio);
 let currentQuestion = null;
 let lastTime = 0;
 let paused = false;
@@ -931,7 +932,7 @@ function buildQuestionPools(payload){
   }
   grammarQuestions = buildGrammarPool(payload);
 
-  resetQuestionQueues();
+  resetGrammarQueue();
   updateStartInfo();
 }
 
@@ -973,25 +974,17 @@ function buildGrammarPool(payload){
   return fromPayload;
 }
 
-function makeQueue(len){ return { order: shuffle([...Array(len).keys()]), pos:0 }; }
-
-function resetQuestionQueues(){
-  queues = {
-    vocab:   makeQueue(vocabQuestions.length),
-    fill:    makeQueue(fillQuestions.length),
-    grammar: makeQueue(grammarQuestions.length),
-  };
+function resetGrammarQueue(){
+  grammarQueue = shuffle(grammarQuestions.slice());
 }
 
-function nextFromPool(pool, name){
-  const q = queues[name];
-  if(!q || !pool.length) return null;
-  if(q.pos >= q.order.length){ q.order = shuffle([...Array(pool.length).keys()]); q.pos = 0; }
-  return pool[q.order[q.pos++]];
+function nextGrammarQuestion(){
+  if(!grammarQueue.length) resetGrammarQueue();
+  return grammarQueue.pop() || null;
 }
 
 // 本局是否從進階設定加入填空題。
-function fillAvailable(){ return state && state.useFill && fillQuestions.length > 0; }
+function fillAvailable(){ return state && state.useFill && fillQuestions.some(questionLimit.canAsk); }
 
 // 強化值題：填空、填空、填空、文法 這樣輪（缺哪邊就只出另一邊）
 function nextPowerQuestion(){
@@ -1003,16 +996,16 @@ function nextPowerQuestion(){
   else if(!hasGrammar) useGrammar = false;
   else useGrammar = (state.powerCount % 4 === 3);     // 每 3 題填空後第 4 題出文法
   if(state) state.powerCount = (state.powerCount || 0) + 1;
-  return useGrammar ? nextFromPool(grammarQuestions, 'grammar') : nextFromPool(fillQuestions, 'fill');
+  return useGrammar ? nextGrammarQuestion() : questionLimit.draw(fillQuestions);
 }
 
 function getNextQuestion(){
   // BOSS 期間
   if(state && state.boss){
     // 簡單(內建)：BOSS 以「答對單字」擊退 → 出單字題
-    if(state.bossMode === 'vocab') return nextFromPool(vocabQuestions, 'vocab');
+    if(state.bossMode === 'vocab') return questionLimit.draw(vocabQuestions);
     // 其餘：全部強化值題，盡快擊退
-    return nextPowerQuestion() || nextFromPool(vocabQuestions, 'vocab');
+    return nextPowerQuestion() || questionLimit.draw(vocabQuestions);
   }
   // 平時：有穿插強化值題的模式，每 3 題單字穿插 1 題；簡單模式（powerQuiz=false）平時只考單字
   const hasPower = fillAvailable() || grammarQuestions.length;
@@ -1022,7 +1015,7 @@ function getNextQuestion(){
     if(pq) return pq;
   }
   if(state) state.vocabSincePower = (state.vocabSincePower || 0) + 1;
-  return nextFromPool(vocabQuestions, 'vocab');
+  return questionLimit.draw(vocabQuestions) || (state?.powerQuiz ? nextPowerQuestion() : null);
 }
 
 function updateStartInfo(){
@@ -1256,7 +1249,8 @@ function startGame(){
     levels:{ sword:1, archer:1, mage:1 },
     totals:{ correct:0, wrong:0, deployed:0, boss:0, maxCombo:0 },
   };
-  resetQuestionQueues();
+  questionLimit.reset();
+  resetGrammarQueue();
   startStage(0,true);
 }
 
@@ -2175,6 +2169,16 @@ function loadQuestion(){
   if(!state || state.phase !== 'playing') return;
   WordAudio.stop();
   currentQuestion = getNextQuestion();
+  if(!currentQuestion){
+    state.quizLocked = true;
+    questionReplay.hidden = true;
+    questionText.hidden = false;
+    questionText.textContent = '本局單字已練完，可繼續派兵作戰。';
+    document.getElementById('quiz-type').textContent = '單字練習完成';
+    document.getElementById('options').replaceChildren();
+    document.getElementById('feedback').textContent = '';
+    return;
+  }
   const reviewWord=currentQuestion.type!=='文法選擇題'&&wordPool.find(w=>w.word===currentQuestion.audio);
   RoundReview.begin(reviewWord
     ?{prompt:currentQuestion.prompt,answer:reviewWord.word,meaning:reviewWord.chinese,kind:'word'}

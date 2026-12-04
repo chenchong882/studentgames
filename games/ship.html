@@ -761,6 +761,7 @@ function showToast(text, color) {
 function sentenceTargets(requiredChoices) {
   return wordBank.filter(word => (shipClozes.get(word)?.choices.length || 0) >= requiredChoices);
 }
+const questionLimit = GameData.createWordQuestionLimit();
 function conditionKeysForLevel(lv) {
   return ["word"];
 }
@@ -805,14 +806,17 @@ function newRound() {
   // 題型獨立於操作難度。
   const hasPictures = hasPicBank();
   const type = GameSetup.kind(hasPictures);
-  const wantPic = GameSetup.usePicture(hasPictures);
-  const wordPool = wantPic ? GameData.picturePool(wordBank) : wordBank;
+  const pictures = GameSetup.usePicture(hasPictures) ? GameData.picturePool(wordBank) : [];
+  const wantPic = type === 'picture' || pictures.some(questionLimit.canAsk);
+  const wordPool = wantPic ? pictures : wordBank;
   const count = Math.min(wordPool.length, clamp(2 + lv, 3, compactShipView() ? 3 : 5));
   const wantsSentence = !wantPic && (type === 'text' && shipTextQuestion === 'sentence' ||
     type === 'mixed' && $("ship-sentences").checked && Math.random() < 0.5);
-  const sentencePool = wantsSentence ? sentenceTargets(count - 1) : [];
+  const sentencePool = wantsSentence ? sentenceTargets(count - 1).filter(questionLimit.canAsk) : [];
+  const answer = questionLimit.draw(sentencePool.length ? sentencePool : wordPool);
+  if (!answer) { gameOver(true); return; }
   const target = {
-    word:  pick(sentencePool.length ? sentencePool : wordPool),
+    word:  answer,
     color: pick(shipColors),
     flag:  pick(flags),
   };
@@ -1097,11 +1101,12 @@ function shipStars() {
   return 1;
 }
 
-function gameOver() {
+function gameOver(questionsDone = false) {
   if(window.WordAudio)WordAudio.stop();
   gameActions = [];
   stopBgm();
   game.state = "over";
+  $("over-screen").querySelector("h1").textContent = questionsDone ? "本局單字已練完" : "💥 遊戲結束";
   $("final-score").textContent = game.score + " 分";
   $("final-level").textContent = `抵達第 ${game.level} 關`;
   $("over-screen").classList.remove("hidden");
@@ -1508,7 +1513,7 @@ function startBossRound(lv) {
   game.qType = GameSetup.usePicture(hasPicBank()) ? "en2pic" : "cn2en";   // 只玩圖片題時，魔王護衛艦也全改掛圖片
   game.monster = null;            // 魔王戰不出海怪
   $("conditions").innerHTML = "";
-  spawnBossWave();
+  if (!spawnBossWave()) return;
   showToast(`👑 ${cfg.name} 出現！本體打不壞，先擊沉答對的護衛艦！`, "#ff8a80");
   updateHUD();
 }
@@ -1517,8 +1522,13 @@ function startBossRound(lv) {
 function spawnBossWave() {
   const b = game.boss;
   b.waveEnding = false;
-  const bossWordPool = game.qType === "en2pic" ? GameData.picturePool(wordBank) : wordBank;
-  const targetWord = pick(bossWordPool);
+  let bossWordPool = game.qType === "en2pic" ? GameData.picturePool(wordBank) : wordBank;
+  if (game.qType === "en2pic" && GameSetup.kind(hasPicBank()) === 'mixed' && !bossWordPool.some(questionLimit.canAsk)) {
+    game.qType = "cn2en";
+    bossWordPool = wordBank;
+  }
+  const targetWord = questionLimit.draw(bossWordPool);
+  if (!targetWord) { gameOver(true); return false; }
   b.clue = targetWord;
   RoundReview.begin({prompt:game.qType==="en2pic"?targetWord.word:targetWord.meaning,answer:targetWord.word,meaning:targetWord.meaning});
   const others = shuffle(bossWordPool.filter(w => w.word !== targetWord.word &&
@@ -1556,6 +1566,7 @@ function spawnBossWave() {
   renderSkyChips(picture ? "聽發音，擊落掛著正確圖片的護衛艦" : "擊落符合意思的護衛艦", chips, false);
   speakShipQuestion();
   skyQ.classList.remove("hidden");
+  return true;
 }
 
 // 魔王本體（含血條）的螢幕範圍，對齊 drawBoss 的幾何
@@ -1624,7 +1635,16 @@ function resolveBossImpact(x, y, fxX, fxY) {
     } else {
       showToast(`🎯 命中 +${gained}${bonusText}／魔王 HP -1`, "#ffe082");
       game.fireLock = true;
-      afterGameTime(() => { if (game.boss && !game.boss.landed) { if (usesAmmo() && game.ammo <= 0) { game.ammo = ammoPerRound(); showToast("🎯 答對補給！彈藥已補滿", "#ffe082"); } spawnBossWave(); game.fireLock = false; updateHUD(); } }, 900);
+      afterGameTime(() => {
+        if (!game.boss || game.boss.landed) return;
+        if (usesAmmo() && game.ammo <= 0) {
+          game.ammo = ammoPerRound();
+          showToast("🎯 答對補給！彈藥已補滿", "#ffe082");
+        }
+        if (!spawnBossWave()) return;
+        game.fireLock = false;
+        updateHUD();
+      }, 900);
     }
     updateHUD();
   } else {
@@ -1732,6 +1752,7 @@ function startGame(difficulty) {
   gameActions = [];
   WordAudio.unlock();   // 真實按鈕點擊：解鎖 iOS 發音
   RoundReview.reset();
+  questionLimit.reset();
   audio();
   let diff = difficulty || game.difficulty || "hard";
   try{ localStorage.setItem('shipMode3', diff); }catch(e){}
