@@ -1811,14 +1811,10 @@ let dragId = null, dragX = 0, dragY = 0;
 
 canvas.addEventListener("touchstart", e => {
   e.preventDefault();
-  for (const t of e.changedTouches) {
-    if (dragId === null) {          // 第一指：拖曳瞄準
-      dragId = t.identifier;
-      dragX = t.clientX; dragY = t.clientY;
-    } else {                        // 第二指：瞄準指不用放開，點一下直接發射
-      fire();
-    }
-  }
+  if (dragId !== null) return;
+  const t = e.changedTouches[0];
+  dragId = t.identifier;
+  dragX = t.clientX; dragY = t.clientY;
 }, { passive: false });
 
 canvas.addEventListener("touchmove", e => {
@@ -1831,11 +1827,14 @@ canvas.addEventListener("touchmove", e => {
   }
 }, { passive: false });
 
-canvas.addEventListener("touchcancel",()=>{dragId=null;});
-canvas.addEventListener("touchend", e => {
-  e.preventDefault();
-  for (const t of e.changedTouches) if (t.identifier === dragId) dragId = null;
-}, { passive: false });
+function endAimDrag(e) {
+  if (e.cancelable) e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (t.identifier === dragId) dragId = null;
+  }
+}
+canvas.addEventListener("touchend", endAimDrag, { passive: false });
+canvas.addEventListener("touchcancel", endAimDrag, { passive: false });
 
 // 桌面操作：準星跟著滑鼠游標，左鍵短按或空白鍵發射。
 const MOUSE_DRAG_THRESHOLD = 8;
