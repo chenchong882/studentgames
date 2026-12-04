@@ -53,7 +53,7 @@
 
   let vocab = BUILTIN_WORDS;
   let lessonHash = '';
-  let deck = [], itemBag = [], previousWord = '', gateIndex = 0, countdownTime = 0, feedbackTime = 0;
+  let deck = [], itemBag = [], gateIndex = 0, countdownTime = 0, feedbackTime = 0;
   let heldItemKey = null;
   let beforePause = 'racing', frameId = 0, lastFrame = null, lastUpdate = 0;
   let state = newRace('race');
@@ -162,7 +162,14 @@
     return true;
   }
   function start(mode = 'race', carId) {
-    deck = []; previousWord = '';
+    deck = [];
+    const questionLimit = GameData.createWordQuestionLimit();
+    const gateCount = TRACKS.length * LAPS * GATES.length;
+    for (let i = 0; i < gateCount; i++) {
+      const word = questionLimit.draw(vocab);
+      if (!word) break;
+      deck.push(word);
+    }
     const car = CARS.find(entry => entry.id === carId) || CARS[0];
     return launchStage(mode === 'item' ? 'item' : 'race', car, 0, []);
   }
@@ -188,14 +195,7 @@
   }
 
   function nextQuestion(gateDistance) {
-    if (!deck.length) {
-      deck = order(vocab);
-      // Avoid repeating a just-seen prompt at the boundary of two shuffled decks.
-      const end = deck.length - 1;
-      if (deck[end].word === previousWord) [deck[0], deck[end]] = [deck[end], deck[0]];
-    }
-    const target = deck.pop();
-    previousWord = target.word;
+    const target = deck.shift();
     const others = order(vocab.filter(w => w.word !== target.word)).slice(0, 2);
     const options = order([target, ...others]).map(w => w.word);
     state.question = { prompt: target.chinese, word: target.word, options, distance: gateDistance, lane: laneAt(state.x) };
@@ -217,6 +217,7 @@
   }
   function checkGate() {
     if (gateIndex >= LAPS * GATES.length) return;
+    if (!state.question && !deck.length) return;
     const gateDistance = Math.floor(gateIndex / GATES.length) * TRACK_LENGTH + GATES[gateIndex % GATES.length];
     if (!state.question && gateDistance - state.distance <= PREVIEW_DISTANCE) {
       nextQuestion(gateDistance);

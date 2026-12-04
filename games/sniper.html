@@ -496,7 +496,8 @@ let setupBank = null;
 function selectedWordBank(){
   if(!setupBank){
     const wb = buildWordBank();
-    wb.hasPic = GameData.picturePool(wb.bank).length >= FLOORS;
+    wb.pictureWords = GameData.picturePool(wb.bank);
+    wb.hasPic = wb.pictureWords.length >= FLOORS;
     wb.clozes = ClozeBank.build(wb.bank, {builtin:wb.source === 'builtin'});
     wb.sentenceWords = wb.bank.filter(word => (wb.clozes.get(word)?.choices.length || 0) >= FLOORS - 1);
     setupBank = wb;
@@ -525,16 +526,15 @@ function wordChoices(target,pool,count){
   return chosen.slice(1);
 }
 function chooseAnswer(pool){
-  const due=reviewQueue.findIndex(q=>q.due<=roundNo&&pool.some(w=>w.word===q.word));
-  let word;
-  if(due>=0){const q=reviewQueue.splice(due,1)[0];word=pool.find(w=>w.word===q.word);}
-  else word=answerOrder.find(w=>pool.includes(w)&&!answerCounts.has(w.word));
-  if(!word){const min=Math.min(...pool.map(w=>answerCounts.get(w.word)||0));word=pick(pool.filter(w=>(answerCounts.get(w.word)||0)===min));}
-  answerCounts.set(word.word,(answerCounts.get(word.word)||0)+1);
+  const due=reviewQueue.findIndex(q=>q.due<=roundNo&&pool.some(w=>w.word===q.word&&questionLimit.canAsk(w)));
+  if(due<0)return questionLimit.draw(pool);
+  const q=reviewQueue.splice(due,1)[0];
+  const word=pool.find(w=>w.word===q.word);
+  questionLimit.record(word);
   return word;
 }
 function queueReview(){
-  if(roundNo+3<=MAX_ROUNDS&&!reviewQueue.some(q=>q.word===answer.word))reviewQueue.push({word:answer.word,due:roundNo+3});
+  if(roundNo+3<=MAX_ROUNDS&&questionLimit.canAsk(answer)&&!reviewQueue.some(q=>q.word===answer.word))reviewQueue.push({word:answer.word,due:roundNo+3});
 }
 
 /* ---------- Canvas ---------- */
@@ -660,7 +660,8 @@ let lastT = 0;
 let feedbackUntil = 0;
 let answerReview = null; // 答錯時快照題目與兩個選項，確認後才換題
 const MAX_ROUNDS = 10;
-let answerOrder = [], answerCounts = new Map(), reviewQueue = [];
+const questionLimit = GameData.createWordQuestionLimit();
+let reviewQueue = [];
 let shotsThisRound = 0, roundSettled = false, practiceOnly = false;
 let nextTimeBonus = 0, nextAmmoBonus = 0;
 let tutorial = null;
@@ -887,8 +888,10 @@ function unlockSpeech(){
 /* ---------- 出題 ---------- */
 // 本回合題型。鐵則：圖片題一律「情報卡英文＋發音 → 射對應圖片」，絕不出看圖選字；也絕不出圖↔中
 function pickRoundType(){
-  if (GameSetup.kind(WB.hasPic) === 'text' && qtype === 'sentence' && WB.sentenceWords.length) return 'cloze';
-  return GameSetup.usePicture(WB.hasPic) ? 'en2pic' : (Math.random()<0.5?'cn2en':'en2cn');
+  const kind=GameSetup.kind(WB.hasPic);
+  if(kind==='text'&&qtype==='sentence'&&WB.sentenceWords.some(questionLimit.canAsk))return 'cloze';
+  if(GameSetup.usePicture(WB.hasPic)&&(kind==='picture'||WB.pictureWords.some(questionLimit.canAsk)))return 'en2pic';
+  return Math.random()<0.5?'cn2en':'en2cn';
 }
 function startRound(){
   clearAnswerReview();
@@ -902,15 +905,16 @@ function startRound(){
 
   roundType = pickRoundType();
   // 選 5 個單字(1 對 4 干擾)：圖片回合只從有 emoji 的字抽；句子回合答案必須有例句
+  const pool = roundType==='cloze' ? WB.sentenceWords : roundType==='en2pic' ? WB.pictureWords : WB.bank;
+  const target = chooseAnswer(pool);
+  if(!target){roundNo--;endGame();return;}
   let chosen;
   if(roundType === 'cloze'){
-    const target = chooseAnswer(WB.sentenceWords);
     const {example, cloze, choices} = WB.clozes.get(target);
     answer = {...target, example, cloze};
     chosen = [answer, ...shuffle(choices).slice(0, FLOORS-1)];
   } else {
-    const pool = roundType==='en2pic' ? GameData.picturePool(WB.bank) : WB.bank;
-    answer = chooseAnswer(pool);
+    answer = target;
     chosen = [answer, ...wordChoices(answer, pool, FLOORS-1)];
   }
   // 遇到同義／相同意思的選項寧可留空樓層，也不製造多個合理答案。
@@ -2721,7 +2725,7 @@ function startGame(m){
   nextTimeBonus=0;nextAmmoBonus=0;practiceOnly=false;
   let seen=false;try{seen=localStorage.getItem('sniperAimTutorial')==='2';}catch(e){}
   tutorial=seen?null:'scope';
-  answerOrder=shuffle(WB.bank);answerCounts=new Map();reviewQueue=[];
+  questionLimit.reset();reviewQueue=[];
   document.getElementById('practice-continue').hidden=true;
   document.getElementById('shop-overlay').classList.add('hide');
   document.getElementById('supply-overlay').classList.add('hide');
@@ -2766,7 +2770,7 @@ function endGame(){
   document.getElementById('practice-continue').hidden=true;
   document.getElementById('end-summary').textContent='作戰分數 '+score+(practiceOnly?'（續練期間不計分）':'');
   const src=WB&&WB.source==='lesson'?'本次段考單字':'系統內建單字';
-  document.getElementById('end-detail').textContent=(mode==='hard'?'困難':'簡單')+'模式 · 完成 '+MAX_ROUNDS+' 題 · '+src;
+  document.getElementById('end-detail').textContent=(mode==='hard'?'困難':'簡單')+'模式 · 完成 '+Math.min(roundNo,MAX_ROUNDS)+' 題 · '+src;
   showLearningReview(result);
 }
 function failGame(reason){

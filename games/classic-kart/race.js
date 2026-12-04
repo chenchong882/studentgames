@@ -28,7 +28,6 @@
   const LAPS = 3, step = cfg.fixedStep;
   const finishWait = 10;
   const activePhases = ['matching', 'countdown', 'race', 'finishing'];
-  let totalGates = LAPS * track.gates.length;
   const rivalGroup = new THREE.Group();
   const rivalViews = new Map(), orderRows = new Map();
   racers.add(rivalGroup);
@@ -80,7 +79,6 @@
     ClassicCity.build(scene, track);
     gates = ClassicGates.build(scene, track);
     scene.add(racers);
-    totalGates = LAPS * track.gates.length;
     rebuildMap();
   }
   const boostLabels = { launch: '起步衝刺', mini: '小噴', tank: '氮氣' };
@@ -611,7 +609,7 @@
     el('tune').setAttribute('aria-expanded', 'false');
     changeCourse(nextCourse);
     resetRace(ClassicRivals.playerStart(track));
-    deck = ClassicGates.questions(words, totalGates, questionMode);
+    deck = ClassicGates.questions(words, LAPS * track.gates.length, questionMode);
     difficulty = document.querySelector('input[name="difficulty"][value="hard"]:checked') ? 'hard' : 'normal';
     lineUpRivals();
     track.gates.forEach((_, i) => gates.set(i, deck[i]));
@@ -759,7 +757,7 @@
       if (elapsed >= playerFinishedAt + finishWait) finish();
       return;
     }
-    const target = gateIndex < totalGates ? ClassicGates.stationFor(track, gateIndex) : Infinity;
+    const target = gateIndex < deck.length ? ClassicGates.stationFor(track, gateIndex) : Infinity;
     const remaining = target - progress;
     // Once a question is on screen, braking cannot make it flicker off during approach.
     const pictureLead = 640;
@@ -777,7 +775,7 @@
     const lap = Math.floor(progress / track.length), oldLap = Math.floor(from / track.length);
     if (lap > oldLap && lap > 0 && lap < LAPS)
       track.gates.forEach((_, i) => gates.set(i, deck[lap * track.gates.length + i]));
-    if (progress >= track.length * LAPS && gateIndex === totalGates) {
+    if (progress >= track.length * LAPS && gateIndex === deck.length) {
       const fraction = ds > 0 ? clamp((track.length * LAPS - from) / ds, 0, 1) : 1;
       playerFinishedAt = elapsed - dt + fraction * dt;
       clearInputs();

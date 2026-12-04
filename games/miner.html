@@ -1042,9 +1042,11 @@
     }
     /* 困難：金塊擺速與關卡門檻加壓約 +20%；簡單＝一般＝現行關卡步調 */
     function modePressure() { return minerMode === "hard" ? 1.2 : 1; }
+    const questionLimit = GameData.createWordQuestionLimit();
+    let goalScale = 1;
     function levelGoal(idx) {
         const goal = LEVELS[idx]?.goal;
-        return goal == null ? Infinity : Math.round(goal * modePressure());
+        return goal == null ? Infinity : Math.round(goal * modePressure() * goalScale);
     }
 
     const origin = { x: canvas.width / 2, y: 84 };
@@ -1077,7 +1079,7 @@
     let rockCount = 0;
     let timeLeft = GAME_SECONDS;
     let level = 1;
-    let gameWon = false;
+    let gameWon = false, questionsDone = false;
     let lastFrameTime = performance.now();
     let pendingNextRoundTimer = null; // 剩餘模擬秒數
     let items = [];
@@ -1275,32 +1277,33 @@
     /* 依模式與全圖檔開關抽「題目→答案」組合。
        鐵則：圖片題只出 word→image（題目英文＋發音 → 抓 emoji 金塊）；
        image↔chinese（看圖抓中文、看中文抓圖）與 image→word（看圖抓英文）一律不出 */
-    function pickRoundMode() {
+    function pickRoundMode(allowPictures = true) {
         const hasChinese = vocabulary.some(entry => getEntryChinese(entry));
         const textPairs = hasChinese ? [{ q: "word", a: "chinese" }, { q: "chinese", a: "word" }] : [];
         const picPair = { q: "word", a: "image" };
-        const pool = GameSetup.usePicture(hasPicBank()) ? [picPair] : textPairs;
+        const pool = allowPictures && GameSetup.usePicture(hasPicBank()) ? [picPair] : textPairs;
         if (pool.length === 0) return { q: "word", a: "word" };
         return pool[Math.floor(Math.random() * pool.length)];
     }
 
-    function buildRoundGolds(q, a) {
-        const source = (a === "image" ? GameData.picturePool(vocabulary) : vocabulary).filter(entry => hasRep(entry, q) && hasRep(entry, a));
-        const candidates = source.length > 0 ? source : vocabulary;
-        const seenLabels = new Set();
-        const golds = [];
+    function roundWords({ q, a }) {
+        const pool = a === "image" ? GameData.picturePool(vocabulary) : vocabulary;
+        return pool.filter(entry => hasRep(entry, q) && hasRep(entry, a));
+    }
+
+    function buildRoundGolds(candidates, a, target) {
+        const seenLabels = new Set([repText(target, a).toLowerCase()]);
+        const words = [target];
         const cap = (isCompactLayout() ? 4 : 5) + (LEVELS[level - 1]?.goldBonus || 0);
 
-        shuffle(candidates).forEach((entry) => {
-            if (golds.length >= cap) return;
-            const item = makeGoldItem(entry, golds.length, a);
-            const labelKey = String(item.label).toLowerCase();
-            if (!item.word || !item.label || seenLabels.has(labelKey)) return;
+        for (const entry of shuffle(candidates)) {
+            if (words.length >= cap) break;
+            const labelKey = repText(entry, a).toLowerCase();
+            if (seenLabels.has(labelKey)) continue;
             seenLabels.add(labelKey);
-            golds.push(item);
-        });
-
-        return golds.length > 0 ? golds : DEFAULT_GOLD_WORDS.slice(0, cap).map((entry, index) => makeGoldItem(entry, index, "chinese"));
+            words.push(entry);
+        }
+        return shuffle(words).map((entry, index) => makeGoldItem(entry, index, a));
     }
 
     function buildItemSlots() {
@@ -1473,7 +1476,7 @@
         }
         startScreenEl.classList.remove("hidden");
         if (gamePhase === "ENDED") {
-            ssTitleEl.textContent = gameWon ? `🏆 ${LEVELS.length} 關全破！` : "⏰ 時間到！";
+            ssTitleEl.textContent = gameWon ? `🏆 ${LEVELS.length} 關全破！` : questionsDone ? "本局單字已練完" : "⏰ 時間到！";
             ssSubEl.textContent = gameWon ? `太厲害了，總分 ${score}` : `打到第 ${level} 關 · 總分 ${score}`;
             ssStatsEl.hidden = false;
             ssCorrectEl.textContent = correctCount;
@@ -1513,13 +1516,14 @@
         level = 1;
         hasLaunchedHook = false;
         gameWon = false;
+        questionsDone = false;
         applyLevelCfg();
         timeLeft = GAME_SECONDS;
         origin.x = canvas.width / 2;
         particles.length = 0;
     }
 
-    function startGame() {
+    function startGame(withTutorial = false) {
         if (!GameData.ready()) return;
         startBgm();
         primeSpeech();
@@ -1527,10 +1531,24 @@
         pendingNextRoundTimer = null;
         RoundReview.reset();
         resetStats();
+        questionLimit.reset();
+        const pictures = GameData.picturePool(vocabulary);
+        const kind = GameSetup.kind(pictures.length >= 4);
+        const hasChinese = vocabulary.some(getEntryChinese);
+        const playable = kind === "picture" ? pictures : vocabulary.filter(word =>
+            !hasChinese || getEntryChinese(word) || (kind === "mixed" && pictures.includes(word))
+        );
+        const basePoints = playable.length * GameData.maxQuestionsPerWord * CORRECT_POINTS;
+        goalScale = Math.min(1, basePoints / LEVELS[LEVELS.length - 1].goal);
         gamePhase = "PLAYING";
         setStatus("第 1 關");
         setMessage("第 1 關開始！看題目抓正確金塊", "good", 170);
-        initLevel(true);
+        if (withTutorial) {
+            targetWordObj = null;
+            startMinerTutorial();
+        } else {
+            initLevel(true);
+        }
         updateHud();
         updateControls();
     }
@@ -1579,7 +1597,7 @@
         });
     }
 
-    function finishGame() {
+    function finishGame(noMoreQuestions = false) {
         if (gamePhase === "ENDED") return;
         if (window.WordAudio) WordAudio.stop();
         hideMinerShop();
@@ -1588,11 +1606,12 @@
         gamePhase = "ENDED";
         resetMovement();
         gameWon = false;
+        questionsDone = noMoreQuestions;
         state = "IDLE";
         caughtItem = null;
-        timeLeft = 0;
-        setStatus("時間到");
-        setMessage("時間到！看看打到第幾關", "neutral", 220);
+        if (!noMoreQuestions) timeLeft = 0;
+        setStatus(noMoreQuestions ? "單字練習完成" : "時間到");
+        setMessage(noMoreQuestions ? "本局單字已練完" : "時間到！看看打到第幾關", "neutral", 220);
         if (window.speechSynthesis?.speaking || window.speechSynthesis?.pending) window.speechSynthesis.cancel();
         updateHud();
         updateControls();
@@ -1718,12 +1737,20 @@
         angle = rand(-Math.PI / 3.8, Math.PI / 3.8);
         angleDir = Math.random() > 0.5 ? 1 : -1;
 
-        const mode = pickRoundMode();
+        let mode = pickRoundMode();
+        let candidates = roundWords(mode);
+        const playing = gamePhase === "PLAYING";
+        if (playing && GameSetup.kind(hasPicBank()) === "mixed" && !candidates.some(questionLimit.canAsk)) {
+            mode = mode.a === "image" ? pickRoundMode(false) : { q: "word", a: "image" };
+            candidates = roundWords(mode);
+        }
+        const entry = playing ? questionLimit.draw(candidates) : shuffle(candidates)[0];
+        if (!entry) { if (playing) finishGame(true); return; }
         currentQ = mode.q;
         currentA = mode.a;
-        const golds = buildRoundGolds(currentQ, currentA);
-        targetWordObj = golds[Math.floor(Math.random() * golds.length)];
-        RoundReview.begin({prompt:questionText(targetWordObj,currentQ),answer:targetWordObj.word,meaning:targetWordObj.chinese});
+        const golds = buildRoundGolds(candidates, currentA, entry);
+        targetWordObj = golds.find(item => item.word === entry.word);
+        if (playing) RoundReview.begin({prompt:questionText(targetWordObj,currentQ),answer:targetWordObj.word,meaning:targetWordObj.chinese});
         const slotCount = isCompactLayout() ? 9 : 13;
         const maxObs = Math.max(2, slotCount - golds.length - 1);
         const obsCount = Math.min(LEVELS[level - 1]?.obstacles || 4, maxObs);
@@ -2251,7 +2278,7 @@
 
     function drawCartQuestion() {
         const question = targetWordObj ? questionText(targetWordObj, currentQ) : "準備開始";
-        const isWordQuestion = gamePhase === "PLAYING" && currentQ === "word";
+        const isWordQuestion = targetWordObj && gamePhase === "PLAYING" && currentQ === "word";
         const display = isWordQuestion ? `🔊 ${question}` : question;
         const isImageQuestion = gamePhase === "PLAYING" && currentQ === "image";
         const fontFamily = isImageQuestion
@@ -2850,15 +2877,14 @@
     function beginGame() {
         clampMode();
         minerTutorialStep = 0; minerTutorialCompleteAt = 0; tutorialEl.hidden = true;
-        startGame();
-        if (minerPhone && !minerTutorialSeen) startMinerTutorial();
+        startGame(minerPhone && !minerTutorialSeen);
     }
     startBtn.addEventListener("click", beginGame);
     releaseBtn.addEventListener("click", releaseCaughtItem);
     document.getElementById("miner-tutorial-skip").addEventListener("click", finishMinerTutorial);
     document.getElementById("miner-tutorial-replay").addEventListener("click", () => {
         if (gamePhase === "PLAYING") return;
-        closeGuide(); clampMode(); startGame(); startMinerTutorial();
+        closeGuide(); clampMode(); startGame(minerPhone);
     });
 
     /* 上方車子／繩子可以拖曳；只有礦坑區域的點擊才發射或收回。 */

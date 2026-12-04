@@ -843,7 +843,7 @@ function resetGame(){
   if(window.WordAudio)WordAudio.stop();
   RoundReview.reset();
   endRound();closeQuiz();
-  wordQueue=[];missedList=[];lastRoundEntry=null;roundCD=8;
+  questionLimit.reset();wordQueue=[];missedList=[];roundCD=8;
   for(const a of[dinos,pteros,ufos,mysts])for(const e of a)removeObj(e.g);
   for(const s of shells)removeObj(s.m);
   for(const b of bolts)removeObj(b.m);
@@ -1069,20 +1069,8 @@ let VOCAB=[
   {en:'roar',zh:'吼叫'},{en:'hunt',zh:'狩獵'},{en:'crash',zh:'墜毀'},
   {en:'shield',zh:'護盾'},{en:'creature',zh:'生物'},
 ];
-let round=null,quiz=null,roundCD=8,wordQueue=[],missedList=[],lastRoundEntry=null;
-function nextEntry(pool){
-  pool=pool||VOCAB;
-  if(wordQueue.length){
-    const i=wordQueue.findIndex(w=>pool.some(p=>p.en===w.en));
-    if(i>=0)return wordQueue.splice(i,1)[0];
-  }
-  return pool[(Math.random()*pool.length)|0];
-}
-function nextRoundEntry(pool){
-  pool=pool||VOCAB;
-  const choices=lastRoundEntry?pool.filter(w=>w.en!==lastRoundEntry.en):pool;
-  return (choices.length?choices:pool)[(Math.random()*(choices.length?choices:pool).length)|0];
-}
+const questionLimit=GameData.createWordQuestionLimit();
+let round=null,quiz=null,roundCD=8,wordQueue=[],missedList=[];
 function otherWords(ex,n,pool){
   pool=pool||VOCAB;
   const out=[];
@@ -1170,16 +1158,18 @@ function speakWord(t,fallbackOnly){
 }
 // 本回合題型：cn2en(中→英，樹掛英文牌) / en2cn(英→中＋發音，樹掛中文牌) / en2pic(英→圖＋發音，樹掛 emoji)
 // 鐵則：圖片題一律「上面英文＋發音、樹上掛圖」，絕不出看圖選字；也絕不出圖↔中
-function pickRoundType(){
-  return GameSetup.usePicture(hasEmoji) ? 'en2pic' : (Math.random()<0.5?'cn2en':'en2cn');
-}
 function startRound(){
+  const kind=GameSetup.kind(hasEmoji);
+  const pictures=GameSetup.usePicture(hasEmoji)?GameData.picturePool(VOCAB):[];
+  const usePicture=kind==='picture'||pictures.some(questionLimit.canAsk);
+  const pool=usePicture?pictures:VOCAB;
+  if(!pool.some(questionLimit.canAsk)){roundCD=Infinity;return;}
   // 挑 3~4 棵距離適中、方向分散的樹掛單字牌
   const tp=tankG.position;
   const cands=treeSpots
     .map(t=>({t,d:Math.hypot(t.x-tp.x,t.z-tp.z),a:Math.atan2(t.x-tp.x,t.z-tp.z)}))
     .filter(c=>c.d>28&&c.d<115);
-  if(cands.length<3)return false;
+  if(cands.length<3)return;
   for(let i=cands.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;
     [cands[i],cands[j]]=[cands[j],cands[i]];}
   const picked=[];
@@ -1192,10 +1182,9 @@ function startRound(){
     if(ok)picked.push(c);
     if(picked.length>=4)break;
   }
-  if(picked.length<3)return false;
-  const rtype=pickRoundType();
-  const pool=rtype==='en2pic'?GameData.picturePool(VOCAB):VOCAB;   // 圖片回合只從有 emoji 的字抽
-  const entry=nextRoundEntry(pool);
+  if(picked.length<3)return;
+  const rtype=usePicture?'en2pic':(Math.random()<0.5?'cn2en':'en2cn');
+  const entry=questionLimit.draw(pool);
   const wrongs=otherWords(entry,picked.length-1,pool);
   const ci=(Math.random()*picked.length)|0;
   round={entry,t:modeCfg().roundT,items:[],rtype};
@@ -1231,13 +1220,11 @@ function startRound(){
     const thisRound=round;
     setTimeout(()=>{if(state==='play'&&!paused&&round===thisRound&&!(window.WordAudio&&WordAudio.isPlaying()))speakWord(entry.en);},3000);
   }
-  return true;
 }
 function endRound(){
   if(!round)return;
   if(window.WordAudio)WordAudio.stop();
   for(const it of round.items){disposeLabel(it.sp);if(it.beam)removeObj(it.beam);}
-  lastRoundEntry=round.entry;
   round=null;roundCD=rnd(9,14);
   document.getElementById('wordPrompt').style.display='none';
 }
@@ -1269,7 +1256,10 @@ function hitWrongSign(it,idx){ // 射中錯的字
 }
 function openQuiz(){
   if(quiz)return;
-  const entry=nextEntry();
+  const i=wordQueue.findIndex(questionLimit.canAsk);
+  const entry=i>=0?wordQueue.splice(i,1)[0]:questionLimit.draw(VOCAB);
+  if(!entry)return;
+  if(i>=0)questionLimit.record(entry);
   const opts=otherWords(entry,2).map(w=>w.en);
   opts.splice((Math.random()*3)|0,0,entry.en);
   quiz={entry,t:8,max:8};
@@ -1298,7 +1288,7 @@ function quizWrong(prefix,chosen){
   showBanner(prefix+'正確是 '+quiz.entry.en+'（'+quiz.entry.zh+'）恐龍狂暴了！');
   tone('square',220,140,0.35,0.4);
   if(!missedList.includes(quiz.entry))missedList.push(quiz.entry);
-  wordQueue.push(quiz.entry);
+  if(questionLimit.canAsk(quiz.entry))wordQueue.push(quiz.entry);
   for(const d of dinos)if(d.deadT<0)d.enrage=6;
 }
 function answerQuiz(o){
@@ -1759,7 +1749,7 @@ function update(dt){
     else if(round.t<=0)roundFail();
   }else if(state==='play'&&tank.alive&&!quiz){
     roundCD-=dt;
-    if(roundCD<=0){if(!startRound())roundCD=3;}
+    if(roundCD<=0){roundCD=3;startRound();}
   }
 
   if(state==='play'&&tank.alive){
@@ -1773,7 +1763,7 @@ function update(dt){
     ufoT-=dtw;
     if(cfg.ufo>0&&ufoT<=0&&ufos.length<cfg.ufo){spawnUFO();ufoT=rnd(22,34);}
     mysT-=dt;
-    if(cfg.myst&&mysT<=0&&mysts.length<1){spawnMyst();mysT=rnd(45,60);}
+    if(cfg.myst&&mysT<=0&&mysts.length<1&&VOCAB.some(questionLimit.canAsk)){spawnMyst();mysT=rnd(45,60);}
   }
   // 隕石
   if(pendingMeteors>0){
@@ -2350,7 +2340,8 @@ function applyTankData(payload){
   const next=normalizeTankVocab(payload&&payload.words);
   if (!GameData.report(payload, next, 4, '#overlay', '需有英文與中文。')) return false;
   VOCAB = next;
-  wordQueue=[]; missedList=[]; lastRoundEntry=null;
+  wordQueue=[]; missedList=[];
+  if(roundCD===Infinity)roundCD=8;
   hasEmoji = GameData.picturePool(VOCAB).length>=4;
   if(typeof setMode==='function')setMode(mode);    // 依來源 clamp 模式並更新灰化
 }
