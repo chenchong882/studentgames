@@ -4,13 +4,13 @@
   "speed": 0.9,
   "instructions": "Speak only the provided English word or phrase, exactly once. Use a natural General American accent and the warm, clear voice of a patient English teacher. Speak slightly more slowly than ordinary conversation, while keeping natural rhythm and word stress. Keep vowels natural; do not stretch sounds, split syllables, spell letters, whisper, sing, or add an introduction. For a multiword phrase, say it as one naturally connected phrase. No music, sound effects, translations, examples, or commentary.",
   "settings_sha256": "2846f13695bb7fa62228013adb0b0b5cd40cf9ba65da25891118d23604af33cb",
-  "version": "marin-0.9-v1",
+  "version": "marin-0.9-v2",
   "ai_generated": true,
   "word_count": 380,
   "format": "mp3",
   "bitrate_kbps": 128,
-  "duration_seconds": 717.944,
-  "total_bytes": 12004048,
+  "duration_seconds": 716.185,
+  "total_bytes": 11976016,
   "source": "data/wordbank.js / WORD_BANK.getWords()",
   "files": [
     {
@@ -1118,10 +1118,10 @@
       "chinese": "湯",
       "sentence": "Mom made hot soup to warm us up on a cold day.",
       "slug": "soup",
-      "seconds": 2.4838,
-      "bytes": 41132,
-      "peak_dbfs": -11.05,
-      "sha256": "4a7441b0701881bcb731f0b46a91b1ee9f8df37aa95dc6f5d198f48647374962"
+      "seconds": 0.725,
+      "bytes": 13100,
+      "peak_dbfs": -11.59,
+      "sha256": "e669fce52f1f0b07936215218ad9f25ce923b59e4babf0b6bb2ce2c2b21c2068"
     },
     {
       "word": "yogurt",
