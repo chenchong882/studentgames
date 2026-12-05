@@ -754,7 +754,7 @@
     elapsed += dt;
     ClassicRivals.step(rivals, track, car, progress, dt, elapsed);
     if (watching) {
-      if (elapsed >= playerFinishedAt + finishWait) finish();
+      if (rivals.every(rival => rival.finishedAt !== null) || elapsed >= playerFinishedAt + finishWait) finish();
       return;
     }
     const target = gateIndex < deck.length ? ClassicGates.stationFor(track, gateIndex) : Infinity;
@@ -778,6 +778,10 @@
     if (progress >= track.length * LAPS && gateIndex === deck.length) {
       const fraction = ds > 0 ? clamp((track.length * LAPS - from) / ds, 0, 1) : 1;
       playerFinishedAt = elapsed - dt + fraction * dt;
+      if (rivals.every(rival => rival.finishedAt !== null)) {
+        finish();
+        return;
+      }
       clearInputs();
       setQuestion(null);
       el('feedback').hidden = true;
@@ -1312,7 +1316,11 @@
     el('time').textContent = timeText(playerFinishedAt ?? elapsed);
     if (phase === 'finishing')
       el('finish-countdown').firstElementChild.textContent = Math.ceil(playerFinishedAt + finishWait - elapsed);
-    el('lap').textContent = clamp(Math.floor(progress / track.length) + 1, 1, LAPS);
+    const lap = String(clamp(Math.floor(progress / track.length) + 1, 1, LAPS));
+    if (el('lap').textContent !== lap) {
+      el('lap').textContent = lap;
+      el('lap-caption').textContent = Number(lap) === LAPS ? '最後一圈' : '圈次';
+    }
     el('hits').textContent = correct;
     el('misses').textContent = gateIndex - correct;
     const mode = car.penalty ? '緩速' : car.boosting ? boostLabels[car.boostKind] : car.miniReady ? '補油小噴' : ({ entry: '甩尾', slide: '甩尾', counter: '反打', recover: '回抓' })[car.phase] || '';
