@@ -1027,9 +1027,9 @@ body[data-phase="race"] #countdown[data-launch="boost"]:not([hidden]) + #launch-
 }
 
 #lap-announcement {
-  top: 46%;
+  top: clamp(40%,120px,44%);
   padding: .1em .85em .17em;
-  background: linear-gradient(90deg,transparent,#102a40eb 22%,#102a40eb 78%,transparent);
+  background: linear-gradient(90deg,transparent,#102a40a3 22%,#102a40a3 78%,transparent);
   color: var(--pale);
   font-size: clamp(30px,min(9vw,14vh),88px);
   font-weight: 900;
