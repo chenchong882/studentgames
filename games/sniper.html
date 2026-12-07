@@ -40,6 +40,11 @@
   }
   #stats .row { display: flex; gap: 8px; align-items: center; }
   #stats b { color: #fbbf24; font-size: 16px; }
+  .life-hearts { display:inline-flex; flex:none; align-items:center; gap:4px; }
+  .life-heart { display:block; width:18px; height:18px; fill:#fb7185; stroke:#fda4af; stroke-width:1.2; }
+  .life-heart.empty { fill:#4b5563; stroke:#94a3b8; }
+  .life-star { fill:#fef3c7; stroke:#7f1d1d; stroke-width:.65; }
+  .life-heart.empty .life-star { display:none; }
   #ammo { letter-spacing: 1px; font-size: 18px; line-height: 1; }
   .ammo-round { display:inline-block; width:14px; height:30px; margin-right:4px; vertical-align:middle; }
   .ammo-round:last-child { margin-right:0; }
@@ -186,11 +191,11 @@
     .answer-review-panel { width:min(430px,46%); max-height:100%; }
   }
   .answer-review-head {
-    display:flex; flex:none; align-items:baseline; justify-content:space-between; gap:4px 16px; flex-wrap:wrap;
+    display:flex; flex:none; align-items:center; justify-content:space-between; gap:4px 12px; flex-wrap:wrap;
     padding:10px 14px; border-bottom:1px solid #334155; background:#182433; border-radius:9px 9px 0 0;
   }
   #answer-review-title { margin:0; font-size:20px; color:#fde68a; }
-  #answer-review-status { margin:0; color:#dbe5ef; font-size:13px; }
+  #answer-review-status { display:flex; align-items:center; gap:8px; margin:0 0 0 auto; color:#dbe5ef; font-size:13px; }
   .answer-review-body { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:10px 14px; }
   #answer-review-prompt { margin:0 0 8px; color:#dbe5ef; font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
   .answer-review-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
@@ -302,7 +307,7 @@
   </div>
   <div id="stats">
     <div class="row">關卡 <b id="round">1</b></div>
-    <div class="row" id="lives-row" style="display:none">機會 <span class="desktop-detail" id="lives">❤️❤️❤️</span><b class="phone-only" id="phone-lives">3</b></div>
+    <div class="row"><span class="life-hearts" id="lives" role="img"></span></div>
     <div class="row secondary-stat">分數 <b id="score">0</b></div>
     <div class="row secondary-stat" id="money-row" hidden>資金 $<b id="money">0</b></div>
     <div class="row" id="ammo"><span class="desktop-detail" id="ammo-icons" role="img" aria-label="彈藥"></span><span class="desktop-detail" id="ammo-perks"></span><span class="phone-only"><span id="phone-ammo-icon" aria-hidden="true"></span><b id="phone-ammo" aria-label="剩餘彈藥">3/3</b><span id="phone-perks"></span></span></div>
@@ -423,7 +428,7 @@
   <div class="answer-review-panel">
     <header class="answer-review-head">
       <h2 id="answer-review-title" tabindex="-1">選錯目標</h2>
-      <p id="answer-review-status"></p>
+      <p id="answer-review-status"><span id="answer-review-round"></span><span class="life-hearts" id="answer-review-lives" role="img"></span></p>
     </header>
     <div class="answer-review-body" role="region" aria-label="本題對照" tabindex="0">
       <p id="answer-review-prompt"></p>
@@ -1230,7 +1235,7 @@ function tryFire(){
       enterKillcam(target);
     }else{
       settleQuestion('wrong',target.word.word);combo=0;
-      answerReview={correct:{...answer},chosen:{...target.word},type:roundType,round:roundNo,
+      answerReview={target,shotCamera:{...cam},correct:{...answer},chosen:{...target.word},type:roundType,round:roundNo,
         prompt:roundType==='cloze'?answer.cloze.replace(/\{W\}/g,'＿＿＿'):roundType==='cn2en'?answer.meaning:answer.word};
       setMissionNote('選錯目標');
       spotted=false;shooterIdx=-1;
@@ -1276,17 +1281,37 @@ function enterKillcam(f){
   document.getElementById('fire-btn').disabled = true;
 }
 
-// 特寫時淡出目標前方的外牆，保留相鄰房間的牆框和遮蔽。
+// 命中後淡出目標前方的外牆，讓倒下的動作看得見。
 function facadeOpacity(i,k){
-  if(!killTarget || killTarget.i!==i || !killTarget.frame) return 1;
+  const reviewing=state==='answer-review';
+  const target=reviewing?answerReview.target:killTarget;
+  if(!target || target.i!==i || !target.frame) return 1;
   const left = BX+k*SEGW;
-  const frame = killTarget.frame, scaleX = killTarget.dir*FLOOR_FIGURE_SCALE;
-  const x1 = killTarget.px+frame.left*scaleX, x2 = killTarget.px+frame.right*scaleX;
+  const frame = target.frame, scaleX = target.dir*FLOOR_FIGURE_SCALE;
+  const x1 = target.px+frame.left*scaleX, x2 = target.px+frame.right*scaleX;
   const distance = Math.max(0,left-Math.max(x1,x2),Math.min(x1,x2)-left-SEGW);
-  return 1 - cinematic * 0.93 * clamp(1-distance/60,0,1);
+  const reveal=reviewing?figurePhase(target.falling,0,.35):cinematic;
+  return 1 - reveal * 0.93 * clamp(1-distance/60,0,1);
 }
 
 /* ---------- 答錯對照：先看正解，再由學生決定何時繼續 ---------- */
+const answerReviewPanel=document.querySelector('.answer-review-panel');
+function frameAnswerReview(){
+  if(state!=='answer-review')return;
+  const {target,shotCamera}=answerReview;
+  const left=answerReviewPanel.offsetLeft, top=answerReviewPanel.offsetTop;
+  const gap=14;
+  // 保留開槍時的倍率，只在訂正卡會擋住角色時挪開一點。
+  const camera={...shotCamera};
+  if(left>VW/2){
+    const right=target.px+70*FLOOR_FIGURE_SCALE;
+    camera.x=Math.max(camera.x,right-(left-gap-VW/2)/zoom);
+  }else{
+    camera.y=Math.max(camera.y,floorFeetY(target.i)-(top-gap-VH/2)/zoom);
+  }
+  answerReview.camera=camera;
+}
+GameRuntime.onResize(frameAnswerReview,answerReviewPanel);
 function clearAnswerReview(){
   if(window.WordAudio)WordAudio.stop();
   answerReview=null;
@@ -1299,7 +1324,8 @@ function showAnswerReview(){
   document.getElementById('fire-btn').disabled=true;
   document.getElementById('pause-btn').style.display='none';
   document.getElementById('toast').style.opacity='0';
-  GameRuntime.text(document.getElementById('answer-review-status'),`第 ${review.round} 關 · `+(practiceOnly?'續練不扣機會':lives>0?`剩餘 ${lives} 次機會`:'機會已用完'));
+  GameRuntime.text(document.getElementById('answer-review-round'),`第 ${review.round} 關`+(practiceOnly?' · 續練':''));
+  renderLives(document.getElementById('answer-review-lives'));
   const promptLabel=review.type==='en2cn'||review.type==='en2pic'?'剛剛聽到的字：':'剛剛的題目：';
   GameRuntime.text(document.getElementById('answer-review-prompt'),promptLabel+review.prompt);
   for(const [key,word] of [['correct',review.correct],['wrong',review.chosen]]){
@@ -1325,6 +1351,7 @@ function showAnswerReview(){
   const overlay=document.getElementById('answer-review-overlay');
   overlay.classList.remove('hide');
   overlay.querySelector('.answer-review-body').scrollTop=0;
+  frameAnswerReview();
   document.getElementById('answer-review-title').focus();
 }
 document.getElementById('answer-review-speak').addEventListener('click',()=>{
@@ -1356,6 +1383,17 @@ function ammoIcon(empty){
     <path class="bullet-shine" d="M5.5 16V25M6.5 7V9"/>
   </svg>`;
 }
+function renderLives(hearts){
+  const remaining=clamp(lives,0,MAX_LIVES);
+  const label=`剩餘 ${remaining} 顆心，共 ${MAX_LIVES} 顆`;
+  if(hearts.getAttribute('aria-label')===label)return;
+  hearts.setAttribute('aria-label',label);
+  hearts.innerHTML=Array.from({length:MAX_LIVES},(_,i)=>`
+    <svg class="life-heart${i>=remaining?' empty':''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M12 21 4 13.3C-2 7.5 5.6.8 12 6.9 18.4.8 26 7.5 20 13.3Z"/>
+      <path class="life-star" d="m12 7.9 1.4 2.9 3.2.5-2.3 2.3.5 3.2-2.8-1.5-2.8 1.5.5-3.2-2.3-2.3 3.2-.5Z"/>
+    </svg>`).join('');
+}
 function updateHUD(){
   GameRuntime.text(document.getElementById('round'), Math.min(roundNo, MAX_ROUNDS));
   GameRuntime.text(document.getElementById('score'), score);
@@ -1380,10 +1418,7 @@ function updateHUD(){
   apButton.setAttribute('aria-pressed',String(apSelected));
   GameRuntime.text(apButton,(apSelected?'已選穿甲':'穿甲彈')+' ×'+apStock);
   document.getElementById('fire-btn').disabled=!inputActive()||!scoped||scopeBlend<0.8||!!tutorial||(roofRaid?roofRaid.ammo<=0:(apSelected?apStock<=0:ammo<=0));
-  const lr = document.getElementById('lives-row');   // 兩模式共用 3 次機會池, 都顯示
-  lr.style.display = 'flex';
-  GameRuntime.text(document.getElementById('lives'), '❤️'.repeat(Math.max(0,lives)) + '🖤'.repeat(Math.max(0,MAX_LIVES-lives)));
-  GameRuntime.text(document.getElementById('phone-lives'), Math.max(0,lives));
+  renderLives(document.getElementById('lives'));
   const pct = clamp(timeLeft/timeMax, 0, 1)*100;
   const fill = document.getElementById('timerfill');
   fill.style.transform = 'scaleX('+(pct/100).toFixed(3)+')';
@@ -1416,8 +1451,8 @@ function loop(t){
   timeScale += (targetTimeScale - timeScale) * Math.min(1, rawdt*6);
   const sdt = rawdt * timeScale;   // 世界物理時間(killcam 時變慢)
 
-  // 人物 / 粒子在遊玩與命中特寫中更新
-  if(state==='playing' || state==='feedback' || state==='killcam' || state==='raid' || state==='raid-result'){
+  // 訂正時人物與碎屑照常動，題目倒數只在遊玩中更新。
+  if(state==='playing' || state==='feedback' || state==='killcam' || state==='raid' || state==='raid-result' || state==='answer-review'){
     if(roofAfterHit){
       roofAfterHit.falling = Math.min(1,roofAfterHit.falling+rawdt*1.25);
       if(roofAfterHit.falling===1 && t>=feedbackUntil-300) roofAfterHit = null;
@@ -1442,8 +1477,6 @@ function loop(t){
       }
     }
     updateImpactParticles(sdt);
-  } else if(state==='answer-review'){
-    updateImpactParticles(sdt); // 讓這一發的碎屑散去，人物留在原位
   }
 
   if(state === 'playing' && !tutorial){
@@ -1473,7 +1506,9 @@ function loop(t){
 
   // 相機目標: killcam 推近目標, 否則開鏡跟 aim / 收鏡看全棟
   let cx, cy, cz, follow;
-  if(state==='paused'||state==='answer-review'){
+  if(state==='answer-review'){
+    cx=answerReview.camera.x; cy=answerReview.camera.y; cz=zoom; follow=14;
+  } else if(state==='paused'){
     cx=cam.x; cy=cam.y; cz=zoom; follow=0;
   } else if(killTarget && (state==='killcam' || state==='feedback')){
     const f=killTarget;
