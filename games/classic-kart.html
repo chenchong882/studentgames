@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#122b42">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23fb543e'/%3E%3Cpath d='m7 26 5-20h14l-2 10H10' stroke='%23fff8dd' stroke-width='3' fill='none'/%3E%3C/svg%3E">
   <title>單字巡迴賽｜Classic Kart Racing English</title>
-  <link rel="stylesheet" href="./classic-kart/race.css?v=finish-lap-hud">
+  <link rel="stylesheet" href="./classic-kart/race.css?v=lap-recovery">
   <link rel="stylesheet" href="./game-orientation.css">
   <script src="./game-orientation.js?v=race-confirm"></script>
   <script defer src="./classic-kart/vendor/three.r160.min.js"></script>
@@ -19,7 +19,7 @@
   <script defer src="./classic-kart/city.js"></script>
   <script defer src="./classic-kart/drive.js"></script>
   <script defer src="./classic-kart/rivals.js?v=ai-nitro"></script>
-  <script defer src="./classic-kart/kart.js"></script>
+  <script defer src="./classic-kart/kart.js?v=lap-recovery"></script>
   <script defer src="./classic-kart/gates.js"></script>
   <script defer src="../data/word-audio-manifest.js"></script>
   <script defer src="../data/word-audio-profiles.js"></script>
@@ -27,7 +27,7 @@
   <script defer src="./round-review.js?v=question-voice"></script>
   <script defer src="./background-music.js?v=question-voice"></script>
   <script defer src="./classic-kart/listening.js?v=question-voice"></script>
-  <script defer src="./classic-kart/race.js?v=finish-lap-hud"></script>
+  <script defer src="./classic-kart/race.js?v=lap-recovery"></script>
 </head>
 <body data-phase="grid">
   <audio id="race-music" src="../assets/music/Online Game Lobby Theme.mp3" preload="none" loop></audio>
@@ -147,6 +147,8 @@
       <div id="feedback" role="status" hidden></div>
       <div id="countdown" role="status" hidden></div>
       <span id="launch-cue">按住油門</span>
+      <div id="lap-announcement" aria-hidden="true" hidden></div>
+      <div id="recovery-notice" role="status" hidden></div>
       <div id="map-box"><canvas id="map" width="222" height="158" aria-label="賽道小地圖"></canvas><span id="map-name"></span></div>
       <div class="nitro panel">
         <button class="mini-boost" data-drive="mini" aria-label="發動甩尾小噴" title="甩尾小噴" disabled><svg aria-hidden="true"><use href="#mini-flame"/></svg></button>

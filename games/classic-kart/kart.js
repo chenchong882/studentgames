@@ -455,15 +455,37 @@
     const root=new T.Group(), body=new T.Group();
     root.name='Gull 07'; root.add(body); scene.add(root);
     makeChassis(body);
-    const head=makeDriver(body), wheels=addWheels(root), jet=makeJet(body), wheelCue=makeWheelCue(root);
+    const head=makeDriver(body), wheels=addWheels(root);
+    // Keep the original materials on the rivals and leave the player's effects outside the flash.
+    const recoverySurfaces=[], translucentMaterials=new Map();
+    root.traverse(mesh=>{
+      if (!mesh.isMesh) return;
+      const solid=mesh.material;
+      if (!translucentMaterials.has(solid)) {
+        const translucent=solid.clone();
+        translucent.transparent=true;
+        translucent.depthWrite=false;
+        translucentMaterials.set(solid,translucent);
+      }
+      recoverySurfaces.push({mesh,solid,translucent:translucentMaterials.get(solid)});
+    });
+    const jet=makeJet(body), wheelCue=makeWheelCue(root);
     makeShadow(root);
-    return {root,body,head,wheels,jet,wheelCue,penalty:makePenalty(root),marks:makeMarks(scene),smoke:makeSmoke(scene),time:0,spin:0,lean:0};
+    return {root,body,head,wheels,jet,wheelCue,recoverySurfaces,recoveryOpacity:1,
+      penalty:makePenalty(root),marks:makeMarks(scene),smoke:makeSmoke(scene),time:0,spin:0,lean:0};
   }
-  function update(model,car,dt) {
+  function update(model,car,dt,recoveryOpacity=1) {
     // Render interpolation supplies an independent pose; physics owns the velocity.
     dt=Math.max(0,Math.min(.1,dt));
     model.time+=dt;
     model.root.position.set(car.x,0,car.z); model.root.rotation.y=-car.yaw;
+    if (model.recoveryOpacity!==recoveryOpacity) {
+      model.recoveryOpacity=recoveryOpacity;
+      for (const {mesh,solid,translucent} of model.recoverySurfaces) {
+        translucent.opacity=recoveryOpacity;
+        mesh.material=recoveryOpacity<1 ? translucent : solid;
+      }
+    }
     const speed=car.speed||0, steer=car.steer||0, slip=car.slip||0;
     const forward=(car.vx||0)*Math.sin(car.yaw)-(car.vz||0)*Math.cos(car.yaw);
     const wheelAngle=Number.isFinite(car.wheelAngle) ? car.wheelAngle : steer*.38;

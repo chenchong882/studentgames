@@ -26,6 +26,8 @@
   scene.add(racers);
   const model = ClassicKartArt.create(racers);
   const LAPS = 3, step = cfg.fixedStep;
+  const lapLabels = ['第一圈', '第二圈', '最後一圈'];
+  const reverseLimit = 3, reverseMinSpeed = .8, recoveryDuration = 1.25;
   const finishWait = 10;
   const activePhases = ['matching', 'countdown', 'race', 'finishing'];
   const rivalGroup = new THREE.Group();
@@ -89,6 +91,9 @@
   let phase = 'grid', beforePause = 'grid', modalKind = '', elapsed = 0, countdown = 3;
   let progress = 0, projection = track.project(car.x, car.z, 0), gateIndex = 0, deck = [], correct = 0;
   let question = null, feedbackTime = 0, goTime = 0, cameraMode = 0, dirty = true, accum = 0, last = 0;
+  let reverseTime = 0, recoveryTime = 0, announcedLap = 0, lapAnnouncementTime = 0;
+  const recoveryNotice = el('recovery-notice'), lapAnnouncement = el('lap-announcement');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const textMode = document.querySelector('input[name="question-mode"][value="text"]');
   const pictureMode = el('question-mode-listening'), questionModeNote = el('question-mode-note');
   const questionPanel = el('question'), questionCap = el('question-cap'), prompt = el('prompt');
@@ -378,7 +383,14 @@
   }
 
   function phaseTo(value) {
-    if (phase === 'race' && value !== 'race') listening.stop();
+    if (phase === 'race' && value !== 'race') {
+      listening.stop();
+      reverseTime = 0;
+    }
+    if (value === 'finishing' || value === 'finished') {
+      recoveryTime = lapAnnouncementTime = 0;
+      recoveryNotice.hidden = lapAnnouncement.hidden = true;
+    }
     phase = value;
     document.body.dataset.phase = value;
     const onGrid = value === 'grid';
@@ -440,16 +452,20 @@
     ClassicKartArt.reset(model);
   }
 
-  function resetOnRoad() {
+  function resetOnRoad(automatic = false) {
     if (phase !== 'countdown' && phase !== 'race') return;
     const onGrid = phase === 'countdown';
     drive.reset(car, onGrid ? ClassicRivals.playerStart(track) : drive.recoveryPose(track, projection));
     projection = track.project(car.x, car.z, projection.s);
     resetPose();
     drive.camera(camera, renderCar, 0, cameraMode, true, onGrid ? 1 : 0);
+    reverseTime = 0;
+    recoveryTime = recoveryDuration;
+    recoveryNotice.textContent = automatic ? '逆向行駛，已回到賽道' : '已回到賽道';
+    recoveryNotice.hidden = false;
     dirty = true;
   }
-  el('recover').onclick = resetOnRoad;
+  el('recover').onclick = () => resetOnRoad();
 
   function lineUpRivals() {
     rivals = ClassicRivals.create(track, LAPS, difficulty);
@@ -507,6 +523,8 @@
     playerFinishedAt = finishDeadline = null;
     launchUsed = false;
     feedbackTime = goTime = 0;
+    reverseTime = recoveryTime = announcedLap = lapAnnouncementTime = 0;
+    recoveryNotice.hidden = lapAnnouncement.hidden = true;
     el('feedback').hidden = true;
     setQuestion(null);
   }
@@ -724,6 +742,15 @@
     // Leave the gate the driver just answered intact until it disappears behind the camera.
   }
 
+  function announceLap(lap) {
+    if (lap <= announcedLap) return;
+    announcedLap = lap;
+    lapAnnouncement.textContent = lapLabels[lap - 1];
+    lapAnnouncement.classList.toggle('final-lap', lap === LAPS);
+    lapAnnouncement.hidden = false;
+    lapAnnouncementTime = 1.5;
+  }
+
   function solve(dt, wallTime) {
     const previous = projection, from = progress;
     const watching = phase === 'finishing';
@@ -772,8 +799,10 @@
     else
       setQuestion(null);
     const lap = Math.floor(progress / track.length), oldLap = Math.floor(from / track.length);
-    if (lap > oldLap && lap > 0 && lap < LAPS)
+    if (lap > oldLap && lap > 0 && lap < LAPS) {
       track.gates.forEach((_, i) => gates.set(i, deck[lap * track.gates.length + i]));
+      announceLap(lap + 1);
+    }
     const crossedFinish = progress >= track.length * LAPS && gateIndex === deck.length;
     if (crossedFinish) {
       const fraction = ds > 0 ? clamp((track.length * LAPS - from) / ds, 0, 1) : 1;
@@ -812,7 +841,11 @@
     if (goTime > 0 && (goTime -= dt) <= 0) {
       el('countdown').hidden = true;
       syncLaunchButton();
+      announceLap(1);
     }
+    const roadSpeed = car.vx * projection.tx + car.vz * projection.tz;
+    reverseTime = roadSpeed < -reverseMinSpeed ? reverseTime + dt : 0;
+    if (reverseTime >= reverseLimit) resetOnRoad(true);
   }
 
   function hideTuning() { el('tuning').hidden = true; el('tune').setAttribute('aria-expanded', 'false'); }
@@ -1442,6 +1475,12 @@
         accum -= step;
       }
     }
+    if (moving) {
+      if (lapAnnouncementTime > 0 && (lapAnnouncementTime -= dt) <= 0)
+        lapAnnouncement.hidden = true;
+      if (recoveryTime > 0 && (recoveryTime -= dt) <= 0)
+        recoveryNotice.hidden = true;
+    }
     if (phase === 'grid') {
       introCamera();
       ClassicKartArt.update(model, car, 0);
@@ -1451,7 +1490,9 @@
       const f = clamp(accum / step, 0, 1);
       interpolatePose(renderCar, car, previousPose, f);
       renderCar.cameraState = rig;
-      ClassicKartArt.update(model, renderCar, moving ? dt : 0);
+      const recoveryOpacity = recoveryTime > 0 && !reducedMotion.matches
+        ? 1 - .58 * Math.sin(recoveryTime * 2 * Math.PI) ** 2 : 1;
+      ClassicKartArt.update(model, renderCar, moving ? dt : 0, recoveryOpacity);
       for (const rival of rivals) {
         const view = rivalViews.get(rival.id);
         if (!view || !view.model.root.visible) continue;
