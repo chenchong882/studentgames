@@ -180,6 +180,7 @@
         /* iOS 發音必須由真實 button 的 click 觸發；按鈕透明疊在 canvas 礦車上。 */
         #miner-cart-speech-btn {
             position: fixed;
+            left: 0;
             z-index: 32;
             display: none;
             min-height: 0;
@@ -189,7 +190,7 @@
             opacity: 0.001;
             background: transparent;
             box-shadow: none;
-            transform: none;
+            transition: none;
             touch-action: manipulation;
         }
 
@@ -608,10 +609,6 @@
     .miner-release-name { font-size:11px; }
     #miner-release-count { position:absolute; right:-4px; top:-6px; min-width:22px; height:22px; padding:2px 4px;
         border-radius:12px; background:#ffe27a; color:#24170a; font:900 13px/18px Arial,sans-serif; }
-    #miner-drag-cues { position:fixed; z-index:33; display:none; pointer-events:none; color:#ffe27a; filter:drop-shadow(0 2px 2px #000); }
-    #miner-drag-cues span { position:absolute; top:0; line-height:1; transform:translateY(-50%); }
-    #miner-drag-cues span:first-child { left:0; }
-    #miner-drag-cues span:last-child { right:0; }
     #miner-tutorial { position:fixed; inset:0; z-index:70; pointer-events:none; }
     #miner-tutorial[hidden] { display:none; }
     .miner-tutorial-card { position:absolute; left:calc(12px + env(safe-area-inset-left)); bottom:calc(48px + env(safe-area-inset-bottom));
@@ -628,14 +625,11 @@
     .miner-phone #miner-tutorial-replay { display:inline-block; }
     .miner-phone .miner-desktop-help { display:none; }
     #miner-shoot-hint { display:none; }
-    #miner-release-tip { position:fixed; z-index:37; margin:0; padding:6px 9px;
+    #miner-release-tip { position:absolute; z-index:37; margin:0; padding:6px 9px;
+        right:calc(var(--miner-canvas-inset-x, 0px) + 8px); bottom:calc(var(--miner-canvas-inset-y, 0px) + 8px);
         border:1px solid var(--gold); border-radius:8px; color:var(--cream); background:var(--ink);
         font-size:14px; font-weight:800; line-height:1.3; white-space:nowrap; pointer-events:none; }
     #miner-release-tip[hidden] { display:none; }
-    #miner-release-tip::after { content:""; position:absolute; top:50%; left:-5px; width:8px; height:8px;
-        background:var(--ink); border-left:1px solid var(--gold); border-bottom:1px solid var(--gold);
-        transform:translateY(-50%) rotate(45deg); }
-    #miner-release-tip.is-left::after { left:auto; right:-5px; transform:translateY(-50%) rotate(225deg); }
     @media (orientation:landscape) {
         .miner-phone .shell { grid-template-columns:minmax(0,1fr) 48px;
             grid-template-rows:44px minmax(0,1fr); gap:4px 0; }
@@ -663,6 +657,7 @@
             min-height:var(--miner-release-height); z-index:36; }
         .miner-phone #miner-release-btn svg { width:22px; height:22px; flex:none; }
         .miner-phone .miner-release-name { font-size:11px; line-height:1; }
+        .miner-phone #miner-release-tip { bottom:calc(var(--miner-release-bottom) + var(--miner-release-height) + 6px); }
     }
     @media (prefers-reduced-motion:reduce) {
         .miner-phone #miner-shoot-hint { transition:none; }
@@ -704,7 +699,7 @@
         <section class="game-wrap">
             <canvas id="gameCanvas" width="1080" height="675"></canvas>
             <button id="miner-cart-speech-btn" type="button" aria-label="拖曳移動礦車，輕點重聽英文發音"></button>
-            <p id="miner-release-tip" hidden>抓錯，連點兩下脫鉤</p>
+            <p id="miner-release-tip" hidden>脫鉤（按兩下）</p>
             <div id="miner-startscreen" class="startscreen hidden">
                 <div class="startscreen-card">
                     <h2 id="ss-title">⛏️ 單字挖金礦</h2>
@@ -750,7 +745,6 @@
             <button class="corner-btn" id="move-right-btn" type="button" aria-label="按住讓礦車往右">往右拉 ▶</button>
         </section>
     </main>
-    <div id="miner-drag-cues" aria-hidden="true"><span>◀</span><span>▶</span></div>
     <div id="miner-tutorial" hidden>
         <div class="miner-tutorial-card">
             <div><div id="miner-tutorial-step" role="status" aria-live="polite"></div>
@@ -798,7 +792,7 @@
                 🪢 也可以直接<b>拖曳礦車或左右繩子</b>；放鉤、回收時仍可移動。<br>
                 👆 <b>點礦坑</b>（或空白鍵）：放出鉤爪；飛出時再點一下可提早收回<br>
                 🪙 金塊有<b>小、中、大</b>三種：小金塊收得快，大金塊較重、收得慢。<br>
-                鉤到後可<b>連點兩下鉤爪或勾住的物件</b>，也可按<b>脫鉤圖示</b>（鍵盤 X）。消耗 1 把脫鉤鉗，把物件留在放開處。<br>
+                鉤到後可在<b>礦坑畫面任意位置連點兩下</b>，也可按<b>脫鉤圖示</b>（鍵盤 X）。消耗 1 把脫鉤鉗，把物件留在放開處。<br>
                 開場有 1 把，最多攜帶 3 把；答對賺 1 枚補給金幣，關間可花 2 枚補充 1 把。<br>
                 <br>
                 🏆 遊戲從 <b>3:00</b> 開始，分數夠高就進下一關，<b>共 6 關</b>。<br>
@@ -858,7 +852,6 @@
         || (matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600));
     function isMinerPhone() { return minerPhone; }
     document.body.classList.toggle("miner-phone", minerPhone);
-    const dragCuesEl = document.getElementById("miner-drag-cues");
     const tutorialEl = document.getElementById("miner-tutorial");
     let minerTutorialStep = 0;
     let minerTutorialCompleteAt = 0;
@@ -974,6 +967,7 @@
     const MAX_RELEASE_TOOLS = 3;
     const RELEASE_TOOL_COST = 2;
     const RELEASE_TAP_WINDOW = 400;
+    const RELEASE_TAP_SLOP = 12;
 
     /* ── 六關卡：達門檻(累積分)進關，每關難度漸進 ── */
     const LEVELS = [
@@ -1062,8 +1056,8 @@
     let caughtReturnSeconds = 0;
     let caughtPullSpeed = 0;
     let releaseTools = 1;
+    let releasePress = null;
     let lastReleaseTap = null;
-    let releaseTipSize = null;
     let supplyCoins = 0;
     let shopOpen = false;
     let score = 0;
@@ -1336,7 +1330,8 @@
         releaseBtn.hidden = gamePhase !== "PLAYING" || shopOpen;
         GameRuntime.text(releaseCountEl, count);
         releaseBtn.disabled = !canReleaseCaughtItem();
-        if (releaseBtn.disabled || !caughtItem) lastReleaseTap = null;
+        releaseTipEl.hidden = releaseBtn.disabled || !caughtItem;
+        if (releaseTipEl.hidden) releasePress = lastReleaseTap = null;
         releaseBtn.setAttribute("aria-label", tutorial ? "練習脫鉤，不消耗道具" : `使用脫鉤鉗，剩餘 ${count} 次`);
         releaseBtn.title = tutorial ? "練習脫鉤" : `脫鉤鉗 ×${count}（X）`;
     }
@@ -1418,7 +1413,7 @@
 
     function releaseCaughtItem() {
         if (!canReleaseCaughtItem()) return false;
-        lastReleaseTap = null;
+        releasePress = lastReleaseTap = null;
         if (minerTutorialStep > 0) {
             caughtItem = null;
             caughtReturnSeconds = caughtPullSpeed = hookSeconds = 0;
@@ -1639,29 +1634,28 @@
     }
 
     let cartCanvasRect = null;
-    function syncCartSpeechButton() {
-        const canDrag = gamePhase === "PLAYING" && !paused && !guideOpen && !shopOpen;
-        dragCuesEl.style.display = canDrag ? "block" : "none";
-        cartSpeechBtn.style.display = canDrag && targetWordObj ? "block" : "none";
-        if (!canDrag) return;
+    let cartSpeechX = null;
+    function positionCartSpeechButton() {
+        if (!cartCanvasRect || origin.x === cartSpeechX) return;
+        cartSpeechX = origin.x;
+        const x = cartCanvasRect.left + (origin.x - 142) * cartCanvasRect.width / canvas.width;
+        cartSpeechBtn.style.transform = `translateX(${x}px)`;
+    }
 
-        const rect = cartCanvasRect || (cartCanvasRect=canvas.getBoundingClientRect());
+    function syncCartSpeechButton() {
+        const canUse = gamePhase === "PLAYING" && !paused && !guideOpen && !shopOpen && targetWordObj;
+        cartSpeechBtn.style.display = canUse ? "block" : "none";
+        if (!canUse) return;
+
+        const rect = cartCanvasRect || (cartCanvasRect = canvas.getBoundingClientRect());
         const scaleX = rect.width / canvas.width;
         const scaleY = rect.height / canvas.height;
-        const cueLeft = Math.max(3, (origin.x - 182) * scaleX);
-        const cueRight = Math.min(rect.width - 3, (origin.x + 182) * scaleX);
-        dragCuesEl.style.left = `${rect.left + cueLeft}px`;
-        dragCuesEl.style.top = `${rect.top + 54 * scaleY}px`;
-        dragCuesEl.style.width = `${cueRight - cueLeft}px`;
-        dragCuesEl.style.fontSize = `${Math.max(10, Math.min(16, 20 * scaleX))}px`;
-
-        if (!targetWordObj) return;
-        cartSpeechBtn.style.left = `${rect.left + (origin.x - 142) * scaleX}px`;
         cartSpeechBtn.style.top = `${rect.top + 6 * scaleY}px`;
         cartSpeechBtn.style.width = `${284 * scaleX}px`;
         cartSpeechBtn.style.height = `${Math.max(44, 104 * scaleY)}px`;
         cartSpeechBtn.setAttribute("aria-label", currentQ === "word"
             ? `拖曳移動礦車，輕點重聽 ${targetWordObj.word} 的英文發音` : "拖曳移動礦車");
+        positionCartSpeechButton();
     }
 
     function initLevel(autoSpeak = true) {
@@ -1989,7 +1983,7 @@
         drawParticles();
         renderToast();
         renderActionHint();
-        syncCartSpeechButton();
+        positionCartSpeechButton();
         requestAnimationFrame(loop);
     }
 
@@ -2204,6 +2198,24 @@
 
         drawCartQuestion();
 
+        if (gamePhase === "PLAYING" && !paused && !guideOpen && !shopOpen) {
+            const scale = (cartCanvasRect?.width || canvas.width) / canvas.width;
+            const size = Math.max(16, 10 / scale);
+            const left = Math.max(-182, size / 2 - x);
+            const right = Math.min(182, canvas.width - x - size / 2);
+            ctx.fillStyle = "#ffe27a";
+            ctx.beginPath();
+            ctx.moveTo(left - size / 2, -6);
+            ctx.lineTo(left + size / 2, -6 - size / 2);
+            ctx.lineTo(left + size / 2, -6 + size / 2);
+            ctx.closePath();
+            ctx.moveTo(right + size / 2, -6);
+            ctx.lineTo(right - size / 2, -6 - size / 2);
+            ctx.lineTo(right - size / 2, -6 + size / 2);
+            ctx.closePath();
+            ctx.fill();
+        }
+
         ctx.restore();
     }
 
@@ -2255,64 +2267,6 @@
         ctx.restore();
     }
 
-    function releaseCueBounds(tip, item) {
-        const top = tip.y - 42;
-        const bottom = tip.y + item.radius * 2 + 18;
-        return { x: tip.x, y: (top + bottom) / 2, rx: Math.max(40, item.radius) + 12, ry: (bottom - top) / 2 };
-    }
-
-    function drawReleaseCue(tip) {
-        if (!caughtItem || !canReleaseCaughtItem() || !cartCanvasRect?.width) {
-            releaseTipEl.hidden = true;
-            return;
-        }
-
-        const cue = releaseCueBounds(tip, caughtItem);
-        const rect = cartCanvasRect;
-        const scale = rect.width / canvas.width;
-        ctx.save();
-        ctx.strokeStyle = "#42d8ff";
-        ctx.lineWidth = 1.75 / scale;
-        ctx.beginPath();
-        ctx.ellipse(cue.x, cue.y, cue.rx, cue.ry, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-
-        if (!releaseTipSize) {
-            releaseTipEl.hidden = false;
-            releaseTipSize = { width: releaseTipEl.offsetWidth, height: releaseTipEl.offsetHeight };
-        }
-        const width = releaseTipSize.width / scale;
-        const height = releaseTipSize.height / scale;
-        const gap = 9 / scale;
-        const minY = CART_DRAG_BOTTOM + gap;
-        const maxY = canvas.height - height - (minerPhone ? 64 / scale : gap);
-        const positions = [cue.x + cue.rx + gap, cue.x - cue.rx - gap - width];
-        const rows = [cue.y, tip.y, tip.y + caughtItem.radius + 10];
-
-        // 先試物件兩側的空位，留出炸彈引信與手機底部操作區。
-        for (const row of rows) {
-            const y = Math.max(minY, Math.min(maxY, row - height / 2));
-            for (const x of positions) {
-                if (x < gap || x + width > canvas.width - gap || y > maxY) continue;
-                const overlapsItem = items.some(item => {
-                    const radius = item.radius + gap;
-                    const fuse = item.type === "bomb" ? 36 : 0;
-                    return item.active && x < item.x + radius && x + width > item.x - radius
-                        && y < item.y + radius && y + height > item.y - radius - fuse;
-                });
-                if (overlapsItem) continue;
-
-                releaseTipEl.style.left = `${rect.left + x * scale}px`;
-                releaseTipEl.style.top = `${rect.top + y * scale}px`;
-                releaseTipEl.classList.toggle("is-left", x < cue.x);
-                releaseTipEl.hidden = false;
-                return;
-            }
-        }
-        releaseTipEl.hidden = true;
-    }
-
     function drawHookSystem() {
         const tip = getHookTip();
 
@@ -2340,7 +2294,6 @@
         if (caughtItem) {
             drawItem({ ...caughtItem, x: tip.x, y: tip.y + caughtItem.radius + 10, spin: caughtItem.spin + 0.04 });
         }
-        drawReleaseCue(tip);
     }
 
     function drawHook(x, y, rot) {
@@ -2768,7 +2721,7 @@
     }
 
     function resetMovement() {
-        lastReleaseTap = null;
+        releasePress = lastReleaseTap = null;
         const drag = cartDrag;
         const pointers = [...movePointers];
         cartDrag = null;
@@ -2794,7 +2747,7 @@
     function beginCartDrag(event) {
         if (gamePhase !== "PLAYING" || paused || guideOpen || shopOpen || cartDrag || event.button !== 0) return;
         const point = canvasPoint(event);
-        lastReleaseTap = null;
+        if (event.currentTarget === cartSpeechBtn) releasePress = lastReleaseTap = null;
         cartClickSuppressed = false;
         cartDrag = { id:event.pointerId, element:event.currentTarget, startX:event.clientX,
             offsetX:origin.x-point.x, x:origin.x, moved:false };
@@ -2802,8 +2755,14 @@
     }
 
     function moveCartDrag(event) {
+        if (releasePress?.pointerId === event.pointerId && releaseTapMoved(event, releasePress)) {
+            releasePress = lastReleaseTap = null;
+        }
         if (!cartDrag || event.pointerId !== cartDrag.id) return;
-        if (Math.abs(event.clientX-cartDrag.startX) > CART_DRAG_THRESHOLD) cartDrag.moved = true;
+        if (!cartDrag.moved && Math.abs(event.clientX-cartDrag.startX) > CART_DRAG_THRESHOLD) {
+            cartDrag.moved = true;
+            releasePress = lastReleaseTap = null;
+        }
         if (!cartDrag.moved) return;
         cartClickSuppressed = true;
         cartDrag.x = Math.max(CART_MIN_X, Math.min(CART_MAX_X, canvasPoint(event).x+cartDrag.offsetX));
@@ -2876,36 +2835,38 @@
         closeGuide(); clampMode(); startGame(minerPhone);
     });
 
-    function tryReleaseTap(event, point) {
-        if (!event.isPrimary || !caughtItem || !canReleaseCaughtItem()) return false;
-
-        const now = performance.now();
-        const secondTap = lastReleaseTap?.item === caughtItem && lastReleaseTap.pointerType === event.pointerType
-            && now - lastReleaseTap.time <= RELEASE_TAP_WINDOW;
-        // 第二下也接受原點附近，讓玩家不用追著移動中的鉤爪。
-        const nearFirstTap = secondTap && Math.hypot(event.clientX - lastReleaseTap.x, event.clientY - lastReleaseTap.y) <= 24;
-        const cue = releaseCueBounds(getHookTip(), caughtItem);
-        const unitsPerPixel = canvas.width / (cartCanvasRect?.width || canvas.width);
-        const rx = Math.max(cue.rx + 6 * unitsPerPixel, 22 * unitsPerPixel);
-        const ry = Math.max(cue.ry + 6 * unitsPerPixel, 22 * unitsPerPixel);
-        const hitsCue = Math.hypot((point.x - cue.x) / rx, (point.y - cue.y) / ry) <= 1;
-
-        if (!hitsCue && !nearFirstTap) {
-            lastReleaseTap = null;
-            return false;
-        }
-        if (secondTap) releaseCaughtItem();
-        else lastReleaseTap = { item: caughtItem, pointerType: event.pointerType, time: now, x: event.clientX, y: event.clientY };
-        return true;
+    function releaseTapMoved(event, press) {
+        return Math.hypot(event.clientX - press.x, event.clientY - press.y) > RELEASE_TAP_SLOP;
     }
 
-    /* 車子／繩子可拖曳，礦坑區可放鉤及連點脫鉤。 */
+    function finishReleaseTap(event) {
+        const press = releasePress;
+        if (press?.pointerId !== event.pointerId) return;
+        releasePress = null;
+        const now = performance.now();
+        if (event.type !== "pointerup" || event.target !== canvas || press.item !== caughtItem || !canReleaseCaughtItem()
+            || now - press.time > RELEASE_TAP_WINDOW || releaseTapMoved(event, press)) {
+            lastReleaseTap = null;
+            return;
+        }
+        if (lastReleaseTap?.item === caughtItem && lastReleaseTap.pointerType === event.pointerType
+            && now - lastReleaseTap.time <= RELEASE_TAP_WINDOW) {
+            releaseCaughtItem();
+        } else {
+            lastReleaseTap = { item: caughtItem, pointerType: event.pointerType, time: now };
+        }
+    }
+
+    /* 連點可落在畫布任意位置，從放開時判斷，避免把拖曳礦車當成脫鉤。 */
     canvas.addEventListener("pointerdown", (event) => {
-        if (paused || guideOpen || shopOpen) return;
-        if (event.button !== 0) return;
-        const point = canvasPoint(event);
-        if (point.y <= CART_DRAG_BOTTOM) beginCartDrag(event);
-        else if (!tryReleaseTap(event, point)) shoot();
+        if (paused || guideOpen || shopOpen || event.button !== 0) return;
+        const cartArea = canvasPoint(event).y <= CART_DRAG_BOTTOM;
+        if (cartArea) beginCartDrag(event);
+        if (event.isPrimary && caughtItem && canReleaseCaughtItem()) {
+            releasePress = { pointerId: event.pointerId, item: caughtItem, time: performance.now(), x: event.clientX, y: event.clientY };
+        } else if (!cartArea) {
+            shoot();
+        }
     });
 
     /* ===== 暫停選單 + 玩法守則 ===== */
@@ -2982,6 +2943,7 @@
     for (const type of ["pointerup", "pointercancel"]) {
         window.addEventListener(type, (event) => {
             if (type === "pointercancel" && event.isPrimary) lastReleaseTap = null;
+            finishReleaseTap(event);
             movePointers.delete(event.pointerId);
             syncMovementInput();
             endCartDrag(event);
@@ -3067,7 +3029,7 @@
         stage.style.setProperty("--miner-canvas-inset-x", `${(stage.clientWidth - canvas.width * scale) / 2}px`);
         stage.style.setProperty("--miner-canvas-inset-y", `${(stage.clientHeight - canvas.height * scale) / 2}px`);
         cartCanvasRect=canvas.getBoundingClientRect();
-        releaseTipSize = null;
+        cartSpeechX = null;
         if (widthChanged) {
             for (const item of items) {
                 if (!item.active) continue;
