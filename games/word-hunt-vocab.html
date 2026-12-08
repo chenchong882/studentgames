@@ -254,6 +254,42 @@
         let choosePromptTimeoutId = null;
         let hintsRemaining = MAX_HINTS;
         let selectedHintWord = null;
+        let soundContext = null;
+        WordAudio.setAudioContext(() => soundContext);
+
+        function unlockSounds() {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContext) return;
+            try {
+                soundContext ??= new AudioContext();
+                if (soundContext.state !== 'running' && !WordAudio.holdsContext()) {
+                    soundContext.resume().catch(() => {});
+                }
+            } catch (_) {}
+        }
+
+        function playCorrectSound() {
+            unlockSounds();
+            if (!soundContext || soundContext.state === 'closed') return;
+
+            // On iOS, WordAudio resumes the context after any ongoing speech.
+            const now = soundContext.currentTime;
+            const note = soundContext.createOscillator();
+            const gain = soundContext.createGain();
+            note.type = 'sine';
+            note.frequency.setValueAtTime(660, now);
+            note.frequency.setValueAtTime(880, now + .065);
+            gain.gain.setValueAtTime(0, now);
+            gain.gain.linearRampToValueAtTime(.12, now + .012);
+            gain.gain.linearRampToValueAtTime(.055, now + .065);
+            gain.gain.linearRampToValueAtTime(0, now + .18);
+            note.connect(gain);
+            gain.connect(soundContext.destination);
+            note.onended = () => gain.disconnect();
+            note.start(now);
+            note.stop(now + .18);
+        }
+
         function speakWord(word, card) {
             const options = {
                 onActive: active => card.classList.toggle('speaking', active),
@@ -521,6 +557,7 @@
             gridWrap.append(burst);
             window.setTimeout(() => burst.remove(), 740);
             setFeedback(`答對了！找到了 ${placement.word}！`, 'good pop');
+            playCorrectSound();
             if (foundWords.size === placements.length) finishLevel();
         }
 
@@ -685,6 +722,7 @@
 
         function resumeGame() {
             if (!paused) return;
+            unlockSounds();
             paused = false;
             pauseOverlay.hidden = true;
             grid.classList.remove('locked');
@@ -782,6 +820,7 @@
             selectedHintWord = null;
             beginLevel(0);
             WordAudio.unlock();
+            unlockSounds();
         }
 
         function applyWordHuntData(data) {
