@@ -24,6 +24,8 @@ python3 scripts/generate-example-audio.py --verify-only
 
 每題播完後，前 3 遍之間各隔 1 秒，後續每隔 3 秒重播，直到作答、換題、暫停或離開。只有原本能聽發音或題面已出現英文的題型會重播。念題時背景音樂會暫時靜音。
 
+單字獵人點選還沒找到的字時，最多念 3 遍，每遍念完後隔 1 秒。點已經找到的字只念 1 遍。
+
 ### 印度口音
 
 全部 380 個內建主題單字的印度口音女聲使用 ElevenLabs 的 The Mumbai Storyteller，男聲使用 Cartesia 的 Rahul（Calm Office Guy）。來源標示收錄於各 MP3 的標題。選擇口音或男女聲後，點單字即可用所選聲音朗讀。口音按鈕的國旗圖檔來自 [Flagpedia](https://flagpedia.net/download/images)。

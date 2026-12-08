@@ -106,7 +106,7 @@
 <script src="game-runtime.js"></script>
 <script src="../data/word-audio-manifest.js"></script>
 <script src="../data/word-audio-profiles.js"></script>
-<script src="word-audio.js?v=question-voice"></script>
+<script src="word-audio.js?v=word-hunt-three-reads"></script>
 </head>
 <body>
     <main class="shell">
@@ -264,6 +264,7 @@
             } else {
                 WordAudio.question(word, {
                     ...options,
+                    maxReads: 3,
                     isCurrent: () => !paused && timerId !== null && selectedHintWord === word && !foundWords.has(word)
                 });
             }
@@ -688,8 +689,6 @@
             pauseOverlay.hidden = true;
             grid.classList.remove('locked');
             startTimer();
-            const card = [...wordList.children].find(button => button.dataset.word === selectedHintWord);
-            if (card) speakWord(selectedHintWord, card);
         }
 
         function beginLevel(index) {

@@ -281,7 +281,11 @@
     if (round && repetition === round) {
       if (reason === 'ended') {
         round.reads++;
-        round.timer = setTimeout(() => playRound(round), round.reads < 3 ? 1000 : 3000);
+        if (round.reads < (round.options.maxReads ?? Infinity)) {
+          round.timer = setTimeout(() => playRound(round), round.reads < 3 ? 1000 : 3000);
+        } else {
+          repetition = null;
+        }
       } else if (reason === 'error') {
         round.failed.clear(); // A later manual click can retry after a temporary outage.
       }
