@@ -285,7 +285,7 @@
 <script src="cloze-bank.js"></script>
 <script src="game-setup.js?v=question-voice"></script>
 <script src="game-runtime.js"></script>
-<script src="background-music.js?v=question-voice"></script>
+<script src="background-music.js?v=music-ducking"></script>
 </head>
 <body>
 <div id="stage"><canvas id="cv"></canvas></div>
@@ -455,7 +455,7 @@
 <script src="../data/wordbank.js"></script>
 <script src="../data/word-audio-manifest.js"></script>
 <script src="../data/word-audio-profiles.js"></script>
-<script src="word-audio.js?v=question-voice"></script>
+<script src="word-audio.js?v=music-ducking"></script>
 <script src="../data/example-audio-manifest.js"></script>
 <script src="example-audio.js"></script>
 <script src="round-review.js?v=question-voice"></script>
@@ -696,6 +696,7 @@ let timeLeft = 0, timeMax = 0;
 let lastTickSec = -1;   // 最後 5 秒滴答聲: 記住上次發聲的整數秒
 let floorsData = [];    // 每層: {word, person...}
 let answer = null;      // 正確單字物件
+let questionSpeechKey = null;
 let wind = 0;           // 風速(世界x偏移/單位)，前期為0
 let intelMode = 'cloze'; // cloze | hint
 let lastT = 0;
@@ -832,17 +833,17 @@ let bgmAudio=null,bgmFade=null;
 function ensureBgmAudio(){
   if(bgmAudio)return bgmAudio;
   bgmAudio=new Audio('../assets/music/Black Scope Prayer.mp3');
-  bgmAudio.loop=true; bgmAudio.preload='auto'; bgmAudio.volume=0;
+  bgmAudio.loop=true; bgmAudio.preload='auto'; GameMusic.setVolume(bgmAudio,0);
   return bgmAudio;
 }
 function fadeBgm(to,ms,onDone){
   clearInterval(bgmFade);
   const a=bgmAudio; if(!a)return;
-  const steps=Math.ceil(ms/30),from=a.volume,d=(to-from)/steps; let i=0;
-  bgmFade=setInterval(()=>{ i++; a.volume=Math.min(1,Math.max(0,from+d*i)); if(i>=steps){clearInterval(bgmFade);if(onDone)onDone();} },30);
+  const steps=Math.ceil(ms/30),from=GameMusic.getVolume(a),d=(to-from)/steps; let i=0;
+  bgmFade=setInterval(()=>{ i++; GameMusic.setVolume(a,Math.min(1,Math.max(0,from+d*i))); if(i>=steps){clearInterval(bgmFade);if(onDone)onDone();} },30);
 }
 function startBgm(){
-  const a=ensureBgmAudio(); a.volume=0;
+  const a=ensureBgmAudio(); GameMusic.setVolume(a,0);
   GameMusic.play(a);
   fadeBgm(0.22,800);
 }
@@ -925,6 +926,7 @@ function startRound(){
   const pool = roundType==='cloze' ? WB.sentenceWords : roundType==='en2pic' ? WB.pictureWords : WB.bank;
   const target = chooseAnswer(pool);
   if(!target){roundNo--;endGame();return;}
+  questionSpeechKey = {};
   let chosen;
   if(roundType === 'cloze'){
     const {example, cloze, choices} = WB.clozes.get(target);
@@ -1009,7 +1011,7 @@ function canSpeakRoundPrompt(){
 function speakRoundPrompt(){
   if(!canSpeakRoundPrompt())return;
   const question = answer;
-  WordAudio.question(question.word, {isCurrent: () => answer===question&&canSpeakRoundPrompt()});
+  WordAudio.question(question.word, {key: questionSpeechKey, isCurrent: () => answer===question&&canSpeakRoundPrompt()});
 }
 function replayRoundPrompt(event){
   if(!canSpeakRoundPrompt())return;

@@ -366,7 +366,7 @@
 <script src="lesson-data.js"></script>
 <script src="game-setup.js?v=question-voice"></script>
 <script src="game-runtime.js"></script>
-<script src="background-music.js?v=question-voice"></script>
+<script src="background-music.js?v=music-ducking"></script>
 </head>
 <body>
 <div id="game-wrap">
@@ -474,7 +474,7 @@
 
 <script src="../data/word-audio-manifest.js"></script>
 <script src="../data/word-audio-profiles.js"></script>
-<script src="word-audio.js?v=question-voice"></script>
+<script src="word-audio.js?v=music-ducking"></script>
 <script src="word-example.js"></script>
 <script src="../data/reading-examples.js"></script>
 <script src="../data/cloze-options.js"></script>
@@ -647,17 +647,17 @@ let bgmAudio=null,bgmFade=null;
 function ensureBgmAudio(){
   if(bgmAudio)return bgmAudio;
   bgmAudio=new Audio('../assets/music/怒海戰歌.mp3');
-  bgmAudio.loop=true; bgmAudio.preload='auto'; bgmAudio.volume=0;
+  bgmAudio.loop=true; bgmAudio.preload='auto'; GameMusic.setVolume(bgmAudio,0);
   return bgmAudio;
 }
 function fadeBgm(to,ms,onDone){
   clearInterval(bgmFade);
   const a=bgmAudio; if(!a)return;
-  const steps=Math.ceil(ms/30),from=a.volume,d=(to-from)/steps; let i=0;
-  bgmFade=setInterval(()=>{ i++; a.volume=Math.min(1,Math.max(0,from+d*i)); if(i>=steps){clearInterval(bgmFade);if(onDone)onDone();} },30);
+  const steps=Math.ceil(ms/30),from=GameMusic.getVolume(a),d=(to-from)/steps; let i=0;
+  bgmFade=setInterval(()=>{ i++; GameMusic.setVolume(a,Math.min(1,Math.max(0,from+d*i))); if(i>=steps){clearInterval(bgmFade);if(onDone)onDone();} },30);
 }
 function startBgm(){
-  const a=ensureBgmAudio(); a.volume=0;
+  const a=ensureBgmAudio(); GameMusic.setVolume(a,0);
   GameMusic.play(a);
   fadeBgm(0.22,800);
 }
@@ -718,13 +718,13 @@ function speakShipQuestion(){
   if (boss) {
     const clue = boss.clue;
     if (!clue || boss.waveEnding || boss.landed) return;
-    WordAudio.question(clue.word, {isCurrent: () =>
+    WordAudio.question(clue.word, {key: boss.questionSpeechKey, isCurrent: () =>
       game.state === "playing" && game.boss === boss && boss.clue === clue && !boss.waveEnding && !boss.landed
     });
   } else if (game.qType === "en2pic" || game.qType === "en2cn") {
     const target = game.target;
     const type = game.qType;
-    WordAudio.question(target.word.word, {isCurrent: () =>
+    WordAudio.question(target.word.word, {key: target, isCurrent: () =>
       game.state === "playing" && !game.boss && !game.roundEnding && game.target === target && game.qType === type
     });
   }
@@ -1530,6 +1530,7 @@ function spawnBossWave() {
   const targetWord = questionLimit.draw(bossWordPool);
   if (!targetWord) { gameOver(true); return false; }
   b.clue = targetWord;
+  b.questionSpeechKey = {};
   RoundReview.begin({prompt:game.qType==="en2pic"?targetWord.word:targetWord.meaning,answer:targetWord.word,meaning:targetWord.meaning});
   const others = shuffle(bossWordPool.filter(w => w.word !== targetWord.word &&
     (game.qType !== "en2pic" || w.emoji !== targetWord.emoji)));

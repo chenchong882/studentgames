@@ -18,6 +18,8 @@
   const Utterance = window.SpeechSynthesisUtterance;
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const maxQuestionReads = 3;
+  const questionProgress = new WeakMap();
   const url = new URL(location.href);
   const validProfile = value => value === 'google' || /^(us|gb|au|in)-(male|female)$/.test(value);
   const inURL = url.searchParams.get('voice');
@@ -184,6 +186,7 @@
     player.onplaying = () => {
       if (current !== request || player.currentSrc !== url) return;
       started = unlocked = true;
+      window.GameMusic?.setVoiceActive(true);
       const remaining = (player.duration - player.currentTime) * 1000;
       watch(request.word && Number.isFinite(remaining) ? Math.max(1500, remaining + 1800) : timeout);
     };
@@ -196,7 +199,7 @@
     catch (_) { result(false); }
   }
 
-  function speak(request, voice, done) {
+  function speak(request, voice, done, musicSuspension) {
     const text = request.options.speechText ?? request.word;
     let timer, delay, utterance, started = false, ended = false;
     const cleanup = () => {
@@ -224,6 +227,7 @@
         if (voice) utterance.voice = voice;
         utterance.onstart = () => {
           started = true;
+          if (!ios) window.GameMusic?.setVoiceActive(true);
           clearTimeout(timer);
           timer = setTimeout(() => result(false), Math.max(4000, text.length * 120));
         };
@@ -245,13 +249,13 @@
     }
     timer = setTimeout(() => result(false), 2400);
     request.usingSpeech = ios;
-    if (ios && ctx && ctx.state !== 'closed') {
+    if (ios && ctx && ctx.state !== 'closed' && !request.suspended) {
       // Keep the session free while switching from Google to device speech.
-      if (!request.suspended) {
-        request.context = ctx;
-        request.suspended = ctx.suspend().catch(() => {});
-      }
-      request.suspended.then(queue);
+      request.context = ctx;
+      request.suspended = ctx.suspend().catch(() => {});
+    }
+    if (musicSuspension || request.suspended) {
+      Promise.all([musicSuspension, request.suspended]).then(queue);
     } else {
       queue();
     }
@@ -275,16 +279,14 @@
     current = null;
     releaseAttempt(request);
     releaseSpeechContext(request);
-    if (request.word) window.GameMusic?.setVoiceActive?.(false);
+    window.GameMusic?.setVoiceActive(false);
     request.options.onActive?.(false);
     const round = request.round;
     if (round && repetition === round) {
       if (reason === 'ended') {
-        round.reads++;
-        if (round.reads < (round.options.maxReads ?? Infinity)) {
-          round.timer = setTimeout(() => playRound(round), round.reads < 3 ? 1000 : 3000);
-        } else {
-          repetition = null;
+        if (round.progress.reads < maxQuestionReads) round.progress.reads++;
+        if (round.progress.reads < maxQuestionReads) {
+          round.timer = setTimeout(() => playRound(round), 1000);
         }
       } else if (reason === 'error') {
         round.failed.clear(); // A later manual click can retry after a temporary outage.
@@ -315,6 +317,8 @@
     const selected = options.profile || profile;
     const recording = clipURL(key, selected);
     const builtin = clipURL(key, 'us-female');
+    // iOS system speech interrupts the mix. Prefer a playable recording during a game.
+    const preferBuiltin = ios && window.GameMusic?.hasActiveMusic?.();
     const failed = round?.failed || new Set();
     const request = {word, options, round, cleanup: null};
     current = request;
@@ -325,6 +329,10 @@
       if (!canPlay(round)) { finish(request, 'cancelled'); return; }
       if (recording && !failed.has('recording')) {
         attempt('recording', recording, null);
+        return;
+      }
+      if (preferBuiltin && builtin && builtin !== recording && !failed.has('builtin')) {
+        attempt('builtin', builtin, null);
         return;
       }
       if (synth && Utterance) {
@@ -346,7 +354,8 @@
 
     function attempt(source, url, voice) {
       options.onSource?.(source);
-      window.GameMusic?.setVoiceActive?.(true, ios && !url);
+      const needsSilence = ios && !url;
+      const musicSuspension = window.GameMusic?.setVoiceActive(needsSilence, needsSilence);
       function complete(success) {
         if (current !== request) return;
         releaseAttempt(request);
@@ -360,7 +369,7 @@
         releaseSpeechContext(request);
         startClip(request, url, complete, 2200);
       } else {
-        speak(request, voice, complete);
+        speak(request, voice, complete, musicSuspension);
       }
     }
 
@@ -373,16 +382,24 @@
     return startWord(String(word ?? '').trim(), options);
   }
 
-  function playRound(round) {
+  function playRound(round, manual = false) {
     if (repetition !== round) return;
     if (!canPlay(round)) { stop(); return; }
+    if (!manual && round.progress.reads >= maxQuestionReads) return;
     startWord(round.word, round.options, round);
   }
 
   function question(word, options = {}) {
     stop();
-    const round = { word: String(word ?? '').trim(), options: {...options, profile}, reads: 0, failed: new Set(), timer: null };
+    const key = options.key;
+    let progress = key && questionProgress.get(key);
+    if (!progress) {
+      progress = { reads: 0 };
+      if (key) questionProgress.set(key, progress);
+    }
+    const round = { word: String(word ?? '').trim(), options: {...options, profile}, progress, failed: new Set(), timer: null };
     repetition = round;
+    if (progress.reads >= maxQuestionReads) return;
     if (options.delay) round.timer = setTimeout(() => playRound(round), options.delay);
     else playRound(round);
   }
@@ -392,7 +409,7 @@
     if (round && wordKey(round.word) === wordKey(word) && canPlay(round)) {
       clearTimeout(round.timer);
       if (current) finish(current, 'cancelled');
-      playRound(round);
+      playRound(round, true);
     } else {
       play(word, {...options, louder: true});
     }

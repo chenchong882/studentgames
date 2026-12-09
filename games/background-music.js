@@ -1,5 +1,10 @@
 /* Each game has one looping music element. Retry blocked playback on real input. */
 window.GameMusic = (() => {
+  const duckedLevel = .25;
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const levels = new WeakMap();
+  let musicContext = null;
   let music = null;
   let active = null;
   let pending = null;
@@ -7,17 +12,42 @@ window.GameMusic = (() => {
   let leaving = false;
   let voiceActive = false;
   let voiceNeedsSilence = false;
-  let mutedMusic = null;
-  let previousMute = false;
+  let musicSuspension = null;
 
-  function syncMute() {
-    const next = voiceActive ? music : null;
-    if (next === mutedMusic) return;
-    if (mutedMusic) mutedMusic.muted = previousMute;
-    mutedMusic = next;
-    if (mutedMusic) {
-      previousMute = mutedMusic.muted;
-      mutedMusic.muted = true;
+  function getVolume(audio) {
+    return levels.get(audio)?.volume ?? audio.volume;
+  }
+
+  function syncVolume(audio) {
+    const mix = levels.get(audio);
+    if (!mix) return;
+    const volume = mix.volume * (voiceActive && audio === music ? duckedLevel : 1);
+    if (mix.gain) mix.gain.gain.value = volume;
+    else audio.volume = volume;
+  }
+
+  function setVolume(audio, volume) {
+    const mix = levels.get(audio);
+    if (mix) mix.volume = volume;
+    else levels.set(audio, { volume, gain: null });
+    syncVolume(audio);
+  }
+
+  function prepareMusicGain(audio) {
+    const mix = levels.get(audio);
+    if (!ios || !mix || mix.gain || location.protocol === 'file:') return;
+    // iOS Safari controls media-element volume in hardware. Set the mix in Web Audio.
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return;
+    try {
+      musicContext ??= new Context();
+      const gain = musicContext.createGain();
+      gain.connect(musicContext.destination);
+      musicContext.createMediaElementSource(audio).connect(gain);
+      mix.gain = gain;
+      audio.volume = 1;
+    } catch (_) {
+      // Leave native playback available if Web Audio cannot route this element.
     }
   }
 
@@ -25,26 +55,37 @@ window.GameMusic = (() => {
     const wasPausedForSpeech = voiceNeedsSilence;
     voiceActive = on;
     voiceNeedsSilence = on && pauseForSpeech;
-    syncMute();
+    if (music) syncVolume(music);
     if (voiceNeedsSilence && !wasPausedForSpeech && music) {
-      // iOS system speech needs the audio session. Keep the game's retry intent.
+      // Only iOS system speech needs the audio session. Recordings can keep mixing.
       pending = null;
       if (!music.paused) music.pause();
+      if (musicContext && musicContext.state !== 'closed') {
+        musicSuspension = musicContext.suspend().catch(() => {});
+      }
     } else if (wasPausedForSpeech && !voiceNeedsSilence && active) {
       play(active);
     }
+    if (!voiceNeedsSilence) musicSuspension = null;
+    return musicSuspension;
   }
 
   function play(audio) {
     if (leaving || document.hidden) return;
+    const previous = music;
     music = audio;
+    if (previous && previous !== audio) syncVolume(previous);
     if (active !== audio) {
       active = audio;
       pending = null;
       rejected = false;
     }
-    syncMute();
     if (voiceNeedsSilence) return;
+    prepareMusicGain(audio);
+    syncVolume(audio);
+    if (levels.get(audio)?.gain && musicContext.state !== 'running') {
+      musicContext.resume().catch(() => {});
+    }
     if (pending || (!audio.paused && !audio.error && !rejected)) return;
     if (audio.error) audio.load();
     rejected = false;
@@ -102,5 +143,6 @@ window.GameMusic = (() => {
   window.addEventListener('pagehide', stopForNavigation);
   window.addEventListener('pageshow', () => { leaving = false; }, true);
 
-  return { play, pause, cancelRetry, leave, setVoiceActive };
+  return { play, pause, cancelRetry, leave, getVolume, setVolume, setVoiceActive,
+    hasActiveMusic: () => !!active };
 })();

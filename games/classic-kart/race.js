@@ -251,7 +251,7 @@
     return Math.floor(n / 6000) + ':' + String(Math.floor(n / 100) % 60).padStart(2, '0') + '.' + String(n % 100).padStart(2, '0');
   };
   const music = el('race-music'), musicLevel = .16;
-  const duckedMusicLevel = musicLevel * .22, duckedEngineLevel = .24;
+  const duckedEngineLevel = .24;
   const lobbyMusic = music.getAttribute('src');
   const courseMusic = {
     dunes: ['../assets/music/Desert Dash 2000.mp3'],
@@ -261,8 +261,8 @@
   };
   const remainingSongs = new Map();
   let raceMusic = lobbyMusic;
-  music.volume = musicLevel;
-  let ctx = null, motor = null, musicGain = null, audioUnlocked = false, questionDucked = false;
+  GameMusic.setVolume(music, musicLevel);
+  let ctx = null, motor = null, audioUnlocked = false, questionDucked = false;
   let leaving = false;
   const listening = ClassicKartListening.create({ setDucked: setQuestionDucked });
   WordAudio.mountVoicePicker(el('voice-picker'));
@@ -270,11 +270,6 @@
 
   function setQuestionDucked(active) {
     questionDucked = active;
-    const musicVolume = active ? duckedMusicLevel : musicLevel;
-    if (musicGain)
-      musicGain.gain.setTargetAtTime(musicVolume, ctx.currentTime, .025);
-    else
-      music.volume = musicVolume;
     motor?.setVolume(active ? duckedEngineLevel : 1);
   }
 
@@ -285,19 +280,9 @@
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (!Audio)
         return;
-      const firstUse = !ctx;
-      if (firstUse) ctx = new Audio();
+      ctx ??= new Audio();
       if (ctx.state !== 'running' && !WordAudio.holdsContext())
         ctx.resume().catch(() => { });
-      // Mix the music below the engine on devices with hardware-controlled media volume.
-      if (firstUse && location.protocol !== 'file:' && ctx.createMediaElementSource) {
-        const gain = ctx.createGain();
-        gain.gain.value = questionDucked ? duckedMusicLevel : musicLevel;
-        gain.connect(ctx.destination);
-        ctx.createMediaElementSource(music).connect(gain);
-        musicGain = gain;
-        music.volume = 1;
-      }
     }
     catch (_) { }
   }
@@ -675,7 +660,7 @@
     if (phase !== 'race' || !question?.picture) return;
     const current = question;
     questionCap.textContent = pictureQuestionHint;
-    listening.play(current.answer.word, () => question === current && phase === 'race', () => {
+    listening.play(current.answer.word, current, () => question === current && phase === 'race', () => {
       if (question === current && phase === 'race')
         questionCap.textContent = '點喇叭重播，再開進對應的圖片門';
     });

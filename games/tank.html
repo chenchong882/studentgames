@@ -208,7 +208,7 @@
 <script src="lesson-data.js"></script>
 <script src="game-setup.js?v=question-voice"></script>
 <script src="game-runtime.js"></script>
-<script src="background-music.js?v=question-voice"></script>
+<script src="background-music.js?v=music-ducking"></script>
 </head>
 <body>
 <div id="hud" class="hidden">
@@ -311,7 +311,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script src="../data/word-audio-manifest.js"></script>
 <script src="../data/word-audio-profiles.js"></script>
-<script src="word-audio.js?v=question-voice"></script>
+<script src="word-audio.js?v=music-ducking"></script>
 <script src="round-review.js?v=question-voice"></script>
 <script>
 'use strict';
@@ -1141,7 +1141,7 @@ function disposeLabel(sp){
 function speakTankQuestion(){
   const question=round;
   if(!question||quiz||question.rtype==='cn2en')return;
-  WordAudio.question(question.entry.en,{isCurrent:()=>state==='play'&&!paused&&!quiz&&round===question});
+  WordAudio.question(question.entry.en,{key:question,isCurrent:()=>state==='play'&&!paused&&!quiz&&round===question});
 }
 // 本回合題型：cn2en(中→英，樹掛英文牌) / en2cn(英→中＋發音，樹掛中文牌) / en2pic(英→圖＋發音，樹掛 emoji)
 // 鐵則：圖片題一律「上面英文＋發音、樹上掛圖」，絕不出看圖選字；也絕不出圖↔中
@@ -2001,15 +2001,15 @@ let bgmAudio=null, bgmFade=null;
 function ensureBgmAudio(){
   if(bgmAudio)return bgmAudio;
   bgmAudio=new Audio('../assets/music/鋼甲獵獸.mp3');
-  bgmAudio.loop=true; bgmAudio.preload='auto'; bgmAudio.volume=0;
+  bgmAudio.loop=true; bgmAudio.preload='auto'; GameMusic.setVolume(bgmAudio,0);
   return bgmAudio;
 }
 function fadeBgm(to,ms,onDone){       // 線性淡入/淡出音量
   clearInterval(bgmFade);
   const a=bgmAudio; if(!a)return;
-  const from=a.volume, steps=Math.max(1,Math.round(ms/40)); let i=0;
+  const from=GameMusic.getVolume(a), steps=Math.max(1,Math.round(ms/40)); let i=0;
   bgmFade=setInterval(()=>{
-    i++; a.volume=Math.min(1,Math.max(0,from+(to-from)*i/steps));
+    i++; GameMusic.setVolume(a,Math.min(1,Math.max(0,from+(to-from)*i/steps)));
     if(i>=steps){clearInterval(bgmFade); if(onDone)onDone();}
   },40);
 }

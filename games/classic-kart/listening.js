@@ -4,8 +4,9 @@
   function create({ setDucked }) {
     return {
       unlock: WordAudio.unlock,
-      play(word, isCurrent, onError) {
+      play(word, key, isCurrent, onError) {
         WordAudio.question(word, {
+          key,
           isCurrent,
           onActive: setDucked,
           onend: reason => { if (reason === 'error') onError(); }

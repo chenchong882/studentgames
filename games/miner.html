@@ -670,7 +670,7 @@
 <script src="lesson-data.js"></script>
 <script src="game-setup.js?v=question-voice"></script>
 <script src="game-runtime.js"></script>
-<script src="background-music.js?v=question-voice"></script>
+<script src="background-music.js?v=music-ducking"></script>
 </head>
 <body>
     <main class="shell">
@@ -806,7 +806,7 @@
 
 <script src="../data/word-audio-manifest.js"></script>
 <script src="../data/word-audio-profiles.js"></script>
-<script src="word-audio.js?v=question-voice"></script>
+<script src="word-audio.js?v=music-ducking"></script>
 <script src="round-review.js?v=question-voice"></script>
 <script>
     const canvas = document.getElementById("gameCanvas");
@@ -932,17 +932,17 @@
     function ensureBgmAudio(){
       if(bgmAudio)return bgmAudio;
       bgmAudio=new Audio('../assets/music/Gold Pan Hoedown.mp3');
-      bgmAudio.loop=true; bgmAudio.preload='auto'; bgmAudio.volume=0;
+      bgmAudio.loop=true; bgmAudio.preload='auto'; GameMusic.setVolume(bgmAudio,0);
       return bgmAudio;
     }
     function fadeBgm(to,ms,onDone){
       clearInterval(bgmFade);
       const a=bgmAudio; if(!a)return;
-      const steps=Math.ceil(ms/30),from=a.volume,d=(to-from)/steps; let i=0;
-      bgmFade=setInterval(()=>{ i++; a.volume=Math.min(1,Math.max(0,from+d*i)); if(i>=steps){clearInterval(bgmFade);if(onDone)onDone();} },30);
+      const steps=Math.ceil(ms/30),from=GameMusic.getVolume(a),d=(to-from)/steps; let i=0;
+      bgmFade=setInterval(()=>{ i++; GameMusic.setVolume(a,Math.min(1,Math.max(0,from+d*i))); if(i>=steps){clearInterval(bgmFade);if(onDone)onDone();} },30);
     }
     function startBgm(){
-      const a=ensureBgmAudio(); a.volume=0;
+      const a=ensureBgmAudio(); GameMusic.setVolume(a,0);
       GameMusic.play(a);
       fadeBgm(0.22,800);
     }
@@ -1627,7 +1627,7 @@
         const target = targetWordObj, question = round;
         if (!target || currentQ !== "word" || pendingNextRoundTimer !== null) return;
         WordAudio.question(target.word, {
-            ...minerSpeechOptions(target.word), delay,
+            ...minerSpeechOptions(target.word), delay, key: target,
             isCurrent: () => gamePhase === "PLAYING" && !paused && !shopOpen && !minerTutorialStep &&
                 round === question && targetWordObj === target && pendingNextRoundTimer === null
         });

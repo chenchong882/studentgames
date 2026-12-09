@@ -284,7 +284,7 @@ body.battle-active #boss-banner > div > div { min-width:40px; }
 <script src="lesson-data.js"></script>
 <script src="game-setup.js?v=question-voice"></script>
 <script src="game-runtime.js"></script>
-<script src="background-music.js?v=question-voice"></script>
+<script src="background-music.js?v=music-ducking"></script>
 </head>
 <body>
 <button id="battle-pause-btn" type="button" aria-label="暫停">⏸</button>
@@ -447,7 +447,7 @@ body.battle-active #boss-banner > div > div { min-width:40px; }
 
 <script src="../data/word-audio-manifest.js"></script>
 <script src="../data/word-audio-profiles.js"></script>
-<script src="word-audio.js?v=question-voice"></script>
+<script src="word-audio.js?v=music-ducking"></script>
 <script src="word-example.js"></script>
 <script src="../data/reading-examples.js"></script>
 <script src="../data/cloze-options.js"></script>
@@ -640,6 +640,7 @@ let fillQuestions = [];        // 內建單字的英文填空題（與文法題�
 let grammarQueue;
 const questionLimit = GameData.createWordQuestionLimit(question => question.audio);
 let currentQuestion = null;
+let questionSpeechKey = null;
 let lastTime = 0;
 let paused = false;
 let pauseStart = 0;
@@ -770,17 +771,17 @@ let bgmAudio=null,bgmFade=null;
 function ensureBgmAudio(){
   if(bgmAudio)return bgmAudio;
   bgmAudio=new Audio('../assets/music/Siege at Dawn.mp3');
-  bgmAudio.loop=true; bgmAudio.preload='auto'; bgmAudio.volume=0;
+  bgmAudio.loop=true; bgmAudio.preload='auto'; GameMusic.setVolume(bgmAudio,0);
   return bgmAudio;
 }
 function fadeBgm(to,ms,onDone){
   clearInterval(bgmFade);
   const a=bgmAudio; if(!a)return;
-  const steps=Math.ceil(ms/30),from=a.volume,d=(to-from)/steps; let i=0;
-  bgmFade=setInterval(()=>{ i++; a.volume=Math.min(1,Math.max(0,from+d*i)); if(i>=steps){clearInterval(bgmFade);if(onDone)onDone();} },30);
+  const steps=Math.ceil(ms/30),from=GameMusic.getVolume(a),d=(to-from)/steps; let i=0;
+  bgmFade=setInterval(()=>{ i++; GameMusic.setVolume(a,Math.min(1,Math.max(0,from+d*i))); if(i>=steps){clearInterval(bgmFade);if(onDone)onDone();} },30);
 }
 function startBgm(){
-  const a=ensureBgmAudio(); a.volume=0;
+  const a=ensureBgmAudio(); GameMusic.setVolume(a,0);
   GameMusic.play(a);
   fadeBgm(0.22,800);
 }
@@ -2160,7 +2161,7 @@ WordAudio.bindReplay(questionReplay, () => {
 function speakBattleQuestion(){
   if(questionReplay.hidden || state.quizLocked) return;
   const question = currentQuestion;
-  WordAudio.question(question.audio, {isCurrent: () =>
+  WordAudio.question(question.audio, {key: questionSpeechKey, isCurrent: () =>
     state?.phase === 'playing' && !paused && !state.quizLocked && currentQuestion === question
   });
 }
@@ -2179,6 +2180,7 @@ function loadQuestion(){
     document.getElementById('feedback').textContent = '';
     return;
   }
+  questionSpeechKey = {};
   const reviewWord=currentQuestion.type!=='文法選擇題'&&wordPool.find(w=>w.word===currentQuestion.audio);
   RoundReview.begin(reviewWord
     ?{prompt:currentQuestion.prompt,answer:reviewWord.word,meaning:reviewWord.chinese,kind:'word'}

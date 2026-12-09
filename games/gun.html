@@ -277,7 +277,7 @@
 <script src="lesson-data.js"></script>
 <script src="game-setup.js?v=question-voice"></script>
 <script src="game-runtime.js"></script>
-<script src="background-music.js?v=question-voice"></script>
+<script src="background-music.js?v=music-ducking"></script>
 </head>
 <body>
 <div id="cross">
@@ -381,7 +381,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script src="../data/word-audio-manifest.js"></script>
 <script src="../data/word-audio-profiles.js"></script>
-<script src="word-audio.js?v=question-voice"></script>
+<script src="word-audio.js?v=music-ducking"></script>
 <script src="round-review.js?v=question-voice"></script>
 <script>
 'use strict';
@@ -474,25 +474,26 @@ const sndCrateBreak=()=>{noiseSnd(.2,1250,120,.48,'bandpass');tone(145,.14,.28,'
 let bgmAudio=null,bgmFade=null;
 function ensureBgmAudio(){
   if(bgmAudio)return bgmAudio;
-  bgmAudio=new Audio('../assets/music/Blocky Sunrise.mp3');bgmAudio.loop=true;bgmAudio.preload='auto';bgmAudio.volume=0;return bgmAudio;
+  bgmAudio=new Audio('../assets/music/Blocky Sunrise.mp3');bgmAudio.loop=true;bgmAudio.preload='auto';GameMusic.setVolume(bgmAudio,0);return bgmAudio;
 }
 function fadeBgm(to,ms,onDone){
   clearInterval(bgmFade);const a=bgmAudio;if(!a)return;
-  const steps=Math.ceil(ms/30),from=a.volume,d=(to-from)/steps;let i=0;
-  bgmFade=setInterval(()=>{i++;a.volume=Math.min(1,Math.max(0,from+d*i));if(i>=steps){clearInterval(bgmFade);if(onDone)onDone();}},30);
+  const steps=Math.ceil(ms/30),from=GameMusic.getVolume(a),d=(to-from)/steps;let i=0;
+  bgmFade=setInterval(()=>{i++;GameMusic.setVolume(a,Math.min(1,Math.max(0,from+d*i)));if(i>=steps){clearInterval(bgmFade);if(onDone)onDone();}},30);
 }
 function startBgm(){
-  const a=ensureBgmAudio();a.volume=0;GameMusic.play(a);fadeBgm(.22,900);
+  const a=ensureBgmAudio();GameMusic.setVolume(a,0);GameMusic.play(a);fadeBgm(.22,900);
 }
 function stopBgm(){
   if(!bgmAudio)return;
   GameMusic.cancelRetry(bgmAudio);
   fadeBgm(0,500,()=>{try{bgmAudio.pause();}catch(e){}});
 }
+let questionSpeechKey = null;
 function speakGunQuestion(){
   const question=targetWord;
   if(!captureActive||!question)return;
-  WordAudio.question(question.word,{isCurrent:()=>playing&&!paused&&captureActive&&targetWord===question});
+  WordAudio.question(question.word,{key:questionSpeechKey,isCurrent:()=>playing&&!paused&&captureActive&&targetWord===question});
 }
 
 /* ============ 像素材質（canvas 產生，無外部圖檔） ============ */
@@ -1531,6 +1532,7 @@ function setQuestion(say=true){
   if(roundUsesPic&&GameSetup.kind(hasImageVocab())==='mixed')roundUsesPic=questionWords().some(questionLimit.canAsk);
   targetWord=questionLimit.draw(questionWords());
   if(!targetWord){finishDefense(true);return false;}
+  questionSpeechKey = {};
   RoundReview.begin({prompt:roundUsesPic?targetWord.word:targetWord.chinese,answer:targetWord.word,meaning:targetWord.chinese});
   if(roundUsesPic)questionEl.textContent='🔊 題目：'+targetWord.word;
   else questionEl.textContent=roundKind==='listen'?'🔊 聽發音找英文':('🔊 題目：'+targetWord.chinese);
@@ -1648,7 +1650,7 @@ function onHouseWrong(h){
   if(hp<=(armorT>0?Math.ceil(wrongDamage*.5):wrongDamage))RoundReview.endQuestion();
   registerWrong();hurt(wrongDamage,{x:h.cx,z:h.cz});if(!playing)return;
   spawnNearHouse(h,3);showObjective('❌ 佔領錯誤：扣血，屋外出現增援！同一題重新洗牌');
-  assignHouseAnswers();captureCooldown=1.4;if(gameMode==='simple'||roundKind==='listen')WordAudio.replay(targetWord.word);
+  assignHouseAnswers();captureCooldown=1.4;
 }
 function onQuestionTimeout(){
   RoundReview.unanswered();

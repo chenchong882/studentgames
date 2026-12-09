@@ -106,7 +106,7 @@
 <script src="game-runtime.js"></script>
 <script src="../data/word-audio-manifest.js"></script>
 <script src="../data/word-audio-profiles.js"></script>
-<script src="word-audio.js?v=word-hunt-three-reads"></script>
+<script src="word-audio.js?v=music-ducking"></script>
 </head>
 <body>
     <main class="shell">
@@ -290,19 +290,20 @@
             note.stop(now + .18);
         }
 
-        function speakWord(word, card) {
+        function speakWord(word, card, firstPlay) {
             const options = {
                 onActive: active => card.classList.toggle('speaking', active),
                 onend: reason => { if (reason === 'error') setFeedback('單字發音無法播放。', 'bad'); }
             };
             if (foundWords.has(word)) {
                 WordAudio.play(word, options);
-            } else {
+            } else if (firstPlay) {
                 WordAudio.question(word, {
                     ...options,
-                    maxReads: 3,
                     isCurrent: () => !paused && timerId !== null && selectedHintWord === word && !foundWords.has(word)
                 });
+            } else {
+                WordAudio.replay(word, options);
             }
         }
 
@@ -385,6 +386,7 @@
                 speaker.setAttribute('aria-hidden', 'true');
                 speaker.textContent = '🔊';
                 card.append(speaker);
+                let firstPlay = true;
                 WordAudio.bindReplay(card, () => {
                     if (paused || timerId === null) return;
                     if (!foundWords.has(item.word)) {
@@ -398,7 +400,8 @@
                         card.setAttribute('aria-pressed', 'true');
                         setFeedback(`已選擇 ${item.word}，需要幫忙時按提示。`);
                     }
-                    speakWord(item.word, card);
+                    speakWord(item.word, card, firstPlay);
+                    firstPlay = false;
                 });
                 wordList.append(card);
             });

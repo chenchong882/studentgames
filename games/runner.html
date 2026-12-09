@@ -148,8 +148,11 @@
   }
   #qhud.hidden { opacity:0; transform:translate(-50%,-16px); }
   #qhud.urgent { border-color:#ff9f1c; box-shadow:0 0 0 5px rgba(255,159,28,.5), 0 6px 18px rgba(0,0,0,.35); }
-  #qtext { text-align:center; font-size:19px; font-weight:800; color:#222; line-height:1.25; margin-bottom:5px; }
+  .qprompt { display:flex; align-items:center; gap:8px; margin-bottom:5px; }
+  #qtext { flex:1; min-width:0; overflow-wrap:anywhere; text-align:center; font-size:19px; font-weight:800; color:#222; line-height:1.25; }
   #qtext .big { font-size:26px; }
+  #qSpeak { flex:none; min-width:48px; min-height:48px; border:2px solid #c5cbd6; border-radius:10px; background:#f1f3f7; color:#222; font:700 14px sans-serif; cursor:pointer; pointer-events:auto; touch-action:manipulation; }
+  #qSpeak:active { background:#e3efff; }
   .qrow { display:flex; justify-content:center; gap:6px; margin:3px 0; }
   .qopt {
     background:#f1f3f7; border:2px solid #c5cbd6; border-radius:10px;
@@ -336,7 +339,7 @@
 <script src="lesson-data.js"></script>
 <script src="game-setup.js?v=question-voice"></script>
 <script src="game-runtime.js"></script>
-<script src="background-music.js?v=question-voice"></script>
+<script src="background-music.js?v=music-ducking"></script>
 </head>
 <body>
 <div id="app" data-theme="city">
@@ -363,7 +366,10 @@
   <button id="pauseBtn" aria-label="暫停">⏸</button>
 
   <div id="qhud" class="hidden">
-    <div id="qtext"></div>
+    <div class="qprompt">
+      <div id="qtext"></div>
+      <button type="button" id="qSpeak" aria-label="重播單字發音" hidden>重播</button>
+    </div>
     <div class="qrow"><span class="qopt" id="qUp"></span></div>
     <div class="qrow"><span class="qopt" id="qLeft"></span><span class="qopt" id="qRight"></span></div>
     <div class="qrow"><span class="qopt" id="qDown"></span></div>
@@ -424,7 +430,7 @@
       ⬇️ 下滑 / ↓ / S：滑鏟（鑽過橫樑）<b>按住 ↓ 或 S 可持續滑行</b><br>
       ⬅️ ➡️ 左右滑 / ← → / A D：左右換道（閃開路障）<br>
       <br>
-      🎯 遇到「單字門」會<b>反覆唸出單字</b>並出題；聽懂後往<b>正確答案的方向</b>滑（上／下／左／右）就能通過。<br>
+      🎯 有發音的「單字門」最多唸 3 次，想再聽就點「重播」。往<b>正確答案的方向</b>滑（上／下／左／右）就能通過。<br>
       想選 <b>⬆️上跳</b> 或 <b>⬇️下滑</b> 時，要先回到<b>中間跑道</b>才算數！<br>
       答錯或撞到障礙會扣 ❤️，撐越久分數越高！<br>
       ⏸ 遊戲中可按 <b>ESC</b> 暫停。
@@ -435,7 +441,7 @@
 
 <script src="../data/word-audio-manifest.js"></script>
 <script src="../data/word-audio-profiles.js"></script>
-<script src="word-audio.js?v=question-voice"></script>
+<script src="word-audio.js?v=music-ducking"></script>
 <script src="round-review.js?v=question-voice"></script>
 <script>
 'use strict';
@@ -587,13 +593,16 @@ function startGateSpeech(o){
   if (!o?.q?.say || o.resolved) return;
   o.spoke = true;
   spokenGate = o;
+  $('qSpeak').hidden = o !== hudGate;
   WordAudio.question(o.q.say, {
+    key: o,
     isCurrent: () => spokenGate === o && !o.resolved && state === 'play' && !paused
   });
 }
 function stopGateSpeech(o){
   if (o !== spokenGate) return;
   spokenGate = null;
+  $('qSpeak').hidden = true;
   WordAudio.stop();
 }
 
@@ -602,17 +611,17 @@ let bgmAudio=null,bgmFade=null;
 function ensureBgmAudio(){
   if(bgmAudio)return bgmAudio;
   bgmAudio=new Audio('../assets/music/Pixel Sprint Parade.mp3');
-  bgmAudio.loop=true; bgmAudio.preload='auto'; bgmAudio.volume=0;
+  bgmAudio.loop=true; bgmAudio.preload='auto'; GameMusic.setVolume(bgmAudio,0);
   return bgmAudio;
 }
 function fadeBgm(to,ms,onDone){
   clearInterval(bgmFade);
   const a=bgmAudio; if(!a)return;
-  const steps=Math.ceil(ms/30),from=a.volume,d=(to-from)/steps; let i=0;
-  bgmFade=setInterval(()=>{ i++; a.volume=Math.min(1,Math.max(0,from+d*i)); if(i>=steps){clearInterval(bgmFade);if(onDone)onDone();} },30);
+  const steps=Math.ceil(ms/30),from=GameMusic.getVolume(a),d=(to-from)/steps; let i=0;
+  bgmFade=setInterval(()=>{ i++; GameMusic.setVolume(a,Math.min(1,Math.max(0,from+d*i))); if(i>=steps){clearInterval(bgmFade);if(onDone)onDone();} },30);
 }
 function startBgm(){
-  const a=ensureBgmAudio(); a.volume=0;
+  const a=ensureBgmAudio(); GameMusic.setVolume(a,0);
   GameMusic.play(a);
   fadeBgm(0.22,800);
 }
@@ -976,6 +985,7 @@ function spawnNext(){
 function showHud(o){
   hudGate = o;
   $('qtext').innerHTML = o.q.q;
+  $('qSpeak').hidden = o !== spokenGate;
   const map = { up:'qUp', down:'qDown', left:'qLeft', right:'qRight' };
   const big = !!o.q.bigOpts;
   DIRS.forEach((d, i) => {
@@ -988,6 +998,7 @@ function showHud(o){
 }
 function hideHud(){
   hudGate = null;
+  $('qSpeak').hidden = true;
   $('qhud').classList.add('hidden');
   $('qhud').classList.remove('urgent');
 }
@@ -1401,6 +1412,15 @@ function openGuide(){ guideOpen = true; $('guideScreen').classList.remove('hidde
 function closeGuide(){ guideOpen = false; $('guideScreen').classList.add('hidden');
   try { localStorage.setItem('runnerGuideSeen', '1'); } catch(e){} }
 $('pauseBtn').addEventListener('click', togglePause);
+const qSpeak = $('qSpeak');
+WordAudio.bindReplay(qSpeak, () => {
+  if (state === 'play' && !paused && !guideOpen && spokenGate && hudGate === spokenGate) {
+    WordAudio.replay(spokenGate.q.say);
+  }
+});
+['mousedown', 'touchstart', 'touchmove'].forEach(type => {
+  qSpeak.addEventListener(type, event => event.stopPropagation());
+});
 ['mousedown','touchstart'].forEach(ev =>           // 別讓點暫停鈕被當成滑動
   $('pauseBtn').addEventListener(ev, e => e.stopPropagation()));
 $('resumeBtn').addEventListener('click', togglePause);

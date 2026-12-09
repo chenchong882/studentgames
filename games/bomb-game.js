@@ -384,7 +384,7 @@ const Audio = (() => {
     bgmAudio.src = BGM_SRC;
     bgmAudio.loop = true;
     bgmAudio.preload = 'auto';
-    bgmAudio.volume = BGM_VOLUME;
+    GameMusic.setVolume(bgmAudio, BGM_VOLUME);
     bgmAudio.setAttribute('playsinline', '');
     bgmAudio.setAttribute('webkit-playsinline', '');
     bgmAudio.style.display = 'none';
@@ -394,7 +394,6 @@ const Audio = (() => {
 
   function startBgm() {
     const a = getBgmAudio();
-    a.volume = BGM_VOLUME;
     GameMusic.play(a);
   }
 
@@ -408,7 +407,7 @@ const Audio = (() => {
   const api = {
     init: ensure,
     startBgm, stopBgm,
-    speakQuestion(word, isCurrent) { WordAudio.question(word, {...speechOptions(word), isCurrent}); },
+    speakQuestion(word, key, isCurrent) { WordAudio.question(word, {...speechOptions(word), key, isCurrent}); },
     replay(word) { WordAudio.replay(word, speechOptions(word)); },
     // ── Bigger, more cinematic SFX ──
     explosion()    {
@@ -2113,13 +2112,14 @@ class Game {
     this.wrongAtt = 0;
     this.questionFrames = 0;
     this.qStartT = performance.now();   // 本題開始計時：答得越快速度分越高
+    this.questionSpeechKey = {};
     this._speakQuestion();
   }
 
   _speakQuestion() {
     if (this.phase !== 'playing' || this.nextTargetPending || !this.targetWord || this.qType === 'cn2en') return;
-    const start = this.qStartT;
-    Audio.speakQuestion(this.targetWord, () => this.phase === 'playing' && !this.nextTargetPending && this.qStartT === start);
+    const key = this.questionSpeechKey;
+    Audio.speakQuestion(this.targetWord, key, () => this.phase === 'playing' && !this.nextTargetPending && this.questionSpeechKey === key);
   }
 
   // ── Drop Bomb ──────────────────────────
