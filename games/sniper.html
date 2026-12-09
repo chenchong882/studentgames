@@ -718,6 +718,7 @@ let lives = 3;                  // 整場任務共用生命
 const MAX_LIVES = 3;
 
 // 慢動作 / kill cam
+const HIT_SLOW_TIME_SCALE = 0.45;
 let timeScale = 1, targetTimeScale = 1;
 let killTarget = null, killUntil = 0;
 let cinematic = 0;              // 電影黑邊/特寫淡入 0..1
@@ -1275,7 +1276,7 @@ function enterKillcam(f){
   document.body.classList.add('hit-closeup');
   document.getElementById('toast').style.opacity='0';
   killTarget = f;
-  targetTimeScale = 0.45;          // 慢動作
+  targetTimeScale = HIT_SLOW_TIME_SCALE;
   killUntil = performance.now() + 850;
   spotted = false; shooterIdx = -1;   // 取消反擊倒數
   document.getElementById('fire-btn').disabled = true;
@@ -1448,10 +1449,12 @@ function loop(t){
   lastT = t;
 
   // 慢動作插值(真實時間驅動)
-  timeScale += (targetTimeScale - timeScale) * Math.min(1, rawdt*6);
-  const sdt = rawdt * timeScale;   // 世界物理時間(killcam 時變慢)
+  const reviewFalling = state==='answer-review' && answerReview.target.falling<1;
+  const nextTimeScale = reviewFalling ? HIT_SLOW_TIME_SCALE : targetTimeScale;
+  timeScale += (nextTimeScale - timeScale) * Math.min(1, rawdt*6);
+  const sdt = rawdt * timeScale;   // 世界物理時間(命中後倒下時變慢)
 
-  // 訂正時人物與碎屑照常動，題目倒數只在遊玩中更新。
+  // 訂正時繼續更新人物與碎屑，題目倒數只在遊玩中更新。
   if(state==='playing' || state==='feedback' || state==='killcam' || state==='raid' || state==='raid-result' || state==='answer-review'){
     if(roofAfterHit){
       roofAfterHit.falling = Math.min(1,roofAfterHit.falling+rawdt*1.25);
