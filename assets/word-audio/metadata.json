@@ -4,13 +4,13 @@
   "speed": 0.9,
   "instructions": "Speak only the provided English word or phrase, exactly once. Use a natural General American accent and the warm, clear voice of a patient English teacher. Speak slightly more slowly than ordinary conversation, while keeping natural rhythm and word stress. Keep vowels natural; do not stretch sounds, split syllables, spell letters, whisper, sing, or add an introduction. For a multiword phrase, say it as one naturally connected phrase. No music, sound effects, translations, examples, or commentary.",
   "settings_sha256": "2846f13695bb7fa62228013adb0b0b5cd40cf9ba65da25891118d23604af33cb",
-  "version": "marin-0.9-v2",
+  "version": "marin-0.9-v3",
   "ai_generated": true,
   "word_count": 380,
   "format": "mp3",
   "bitrate_kbps": 128,
-  "duration_seconds": 716.185,
-  "total_bytes": 11976016,
+  "duration_seconds": 713.583,
+  "total_bytes": 11933776,
   "source": "data/wordbank.js / WORD_BANK.getWords()",
   "files": [
     {
@@ -908,10 +908,10 @@
       "chinese": "鬆餅",
       "sentence": "Mom made a flat round pancake on the hot pan and put syrup on top.",
       "slug": "pancake",
-      "seconds": 3.8258,
-      "bytes": 62636,
-      "peak_dbfs": -0.09,
-      "sha256": "0061c8e6035e1499f21da01317c0580f69b972173d01459fba18bd9d9166e25c"
+      "seconds": 1.224,
+      "bytes": 20396,
+      "peak_dbfs": -11.71,
+      "sha256": "0bd32f926dd7c89e548983598c9048d4945e53bd434b7db88333d8e64e2312d7"
     },
     {
       "word": "dumpling",

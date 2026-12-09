@@ -1,6 +1,6 @@
 // Pre-generated AI pronunciation. No API key or online synthesis is used by the browser.
 window.WORD_AUDIO_MANIFEST = {
-  "version": "marin-0.9-v2",
+  "version": "marin-0.9-v3",
   "voice": "marin",
   "speed": 0.9,
   "words": {
