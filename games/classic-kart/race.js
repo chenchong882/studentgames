@@ -262,7 +262,7 @@
   const remainingSongs = new Map();
   let raceMusic = lobbyMusic;
   GameMusic.setVolume(music, musicLevel);
-  let ctx = null, motor = null, audioUnlocked = false, questionDucked = false;
+  let ctx = null, motor = null, audioRequested = false, questionDucked = false;
   let leaving = false;
   const listening = ClassicKartListening.create({ setDucked: setQuestionDucked });
   WordAudio.mountVoicePicker(el('voice-picker'));
@@ -273,16 +273,24 @@
     motor?.setVolume(active ? duckedEngineLevel : 1);
   }
 
+  function canPlayAudio() {
+    return audioRequested && !leaving && !document.hidden && !phoneInPortrait();
+  }
+
+  function resumeAudioContext() {
+    if (!ctx || ctx.state === 'running' || ctx.state === 'closed' || WordAudio.holdsContext()) return;
+    ctx.resume().catch(() => { });
+  }
+
   function unlock() {
     if (leaving) return;
-    audioUnlocked = true;
+    audioRequested = true;
     try {
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (!Audio)
         return;
       ctx ??= new Audio();
-      if (ctx.state !== 'running' && !WordAudio.holdsContext())
-        ctx.resume().catch(() => { });
+      resumeAudioContext();
     }
     catch (_) { }
   }
@@ -309,9 +317,10 @@
   }
 
   function syncAudio() {
-    const audible = audioUnlocked && !leaving && !document.hidden && !phoneInPortrait();
+    const audible = canPlayAudio();
     const driving = phase === 'countdown' || phase === 'race';
     if (audible && (phase === 'grid' || activePhases.includes(phase))) {
+      resumeAudioContext();
       playMusic(phase === 'grid' ? lobbyMusic : raceMusic);
     } else {
       GameMusic.pause(music);
@@ -331,7 +340,7 @@
   function stopPageAudio() {
     if (leaving) return;
     leaving = true;
-    audioUnlocked = false;
+    audioRequested = false;
     listening.stop();
     motor?.stop();
     motor = null;
@@ -354,11 +363,21 @@
     osc.stop(t + duration + .01);
   }
   document.addEventListener('click', event => {
-    if (phase !== 'grid' || audioUnlocked || leaving ||
+    if (!event.isTrusted || phase !== 'grid' || audioRequested || leaving ||
       event.target.closest?.('#hub, #grid-hub, #orientation-hub, #race-confirm')) return;
     unlock();
     syncAudio();
   });
+
+  function retryAudioAfterInput(event) {
+    // Driving gestures may still unlock audio after the initial resume was blocked.
+    if (!event.isTrusted || event.repeat || event.key === 'Escape' ||
+      !activePhases.includes(phase) || !canPlayAudio()) return;
+    resumeAudioContext();
+  }
+  for (const type of ['click', 'touchend', 'keydown']) {
+    window.addEventListener(type, retryAudioAfterInput, { capture: true, passive: true });
+  }
 
   function syncLaunchButton() {
     const available = phase === 'race' && goTime > 0 && !launchUsed;
