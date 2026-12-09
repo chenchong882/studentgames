@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#122b42">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23fb543e'/%3E%3Cpath d='m7 26 5-20h14l-2 10H10' stroke='%23fff8dd' stroke-width='3' fill='none'/%3E%3C/svg%3E">
   <title>單字巡迴賽｜Classic Kart Racing English</title>
-  <link rel="stylesheet" href="./classic-kart/race.css?v=lap-banner-position">
+  <link rel="stylesheet" href="./classic-kart/race.css?v=landscape-menu">
   <link rel="stylesheet" href="./game-orientation.css">
   <script src="./game-orientation.js?v=race-confirm"></script>
   <script defer src="./classic-kart/vendor/three.r160.min.js"></script>
@@ -92,26 +92,28 @@
       <div class="course-type"><i class="checker"></i> 單人 AI 競速</div>
       <h1 id="course-title" lang="en">CIRCUIT<br><em>TOUR</em></h1>
       <h2>單字巡迴賽</h2>
-      <p class="race-facts"><span><svg><use href="#flag"/></svg>3 圈</span><span>7 位 AI 對手</span><span><svg><use href="#route"/></svg>每圈 4 道單字門</span></p>
-      <div class="race-options">
-        <fieldset class="race-difficulty">
-          <legend>AI 對手難度</legend>
-          <div class="race-option-buttons">
-            <label><input type="radio" name="difficulty" value="normal" checked><span>普通<small>加速競爭</small></span></label>
-            <label><input type="radio" name="difficulty" value="hard"><span>困難<small>氮氣搶冠</small></span></label>
-          </div>
-        </fieldset>
-        <fieldset aria-describedby="question-mode-note">
-          <legend>題型</legend>
-          <div class="race-option-buttons">
-            <label><input type="radio" name="question-mode" value="text" checked><span>中文選字</span></label>
-            <label><input id="question-mode-listening" type="radio" name="question-mode" value="listen-picture" disabled><span>聽音選圖</span></label>
-          </div>
-        </fieldset>
-        <p id="question-mode-note" hidden>聽音選圖需要至少 3 個可辨識圖案。</p>
+      <div class="grid-settings">
+        <p class="race-facts"><span><svg><use href="#flag"/></svg>3 圈</span><span>7 位 AI 對手</span><span><svg><use href="#route"/></svg>每圈 4 道單字門</span></p>
+        <div class="race-options">
+          <fieldset class="race-difficulty">
+            <legend>AI 對手難度</legend>
+            <div class="race-option-buttons">
+              <label><input type="radio" name="difficulty" value="normal" checked><span>普通<small>加速競爭</small></span></label>
+              <label><input type="radio" name="difficulty" value="hard"><span>困難<small>氮氣搶冠</small></span></label>
+            </div>
+          </fieldset>
+          <fieldset aria-describedby="question-mode-note">
+            <legend>題型</legend>
+            <div class="race-option-buttons">
+              <label><input type="radio" name="question-mode" value="text" checked><span>中文選字</span></label>
+              <label><input id="question-mode-listening" type="radio" name="question-mode" value="listen-picture" disabled><span>聽音選圖</span></label>
+            </div>
+          </fieldset>
+          <p id="question-mode-note" hidden>聽音選圖需要至少 3 個可辨識圖案。</p>
+        </div>
+        <div id="voice-picker"></div>
+        <label class="course-choice" for="course-choice">賽道 <select id="course-choice"><option value="random">隨機抽賽道</option></select><canvas id="choice-map" width="222" height="158" aria-hidden="true" hidden></canvas></label>
       </div>
-      <div id="voice-picker"></div>
-      <label class="course-choice" for="course-choice">賽道 <select id="course-choice"><option value="random">隨機抽賽道</option></select><canvas id="choice-map" width="222" height="158" aria-hidden="true" hidden></canvas></label>
       <button class="primary" id="start" disabled>準備賽道中…</button>
       <p class="launch-tip"><span class="launch-key">倒數到 <b>1</b>，按住油門衝刺起跑。</span><span class="launch-touch">看到 <b>GO!</b> 時，點右下「衝刺」起跑。</span></p>
       <div id="lesson"></div>

@@ -271,11 +271,11 @@
   .boss-hud-phone #bossHint{margin-top:2px;font-size:12px;line-height:1.25;}
   .hidden{display:none !important;}
 </style>
-<link rel="stylesheet" href="game-menu-ui.css?v=question-voice">
+<link rel="stylesheet" href="game-menu-ui.css?v=landscape-menu">
 <link rel="stylesheet" href="game-orientation.css">
 <script src="game-orientation.js" data-all-devices></script>
 <script src="lesson-data.js"></script>
-<script src="game-setup.js?v=question-voice"></script>
+<script src="game-setup.js?v=landscape-menu"></script>
 <script src="game-runtime.js"></script>
 <script src="background-music.js?v=music-ducking"></script>
 </head>
@@ -1757,7 +1757,7 @@ function winGame(){
   document.getElementById('btnPause').classList.add('hidden');
   const sec=Math.max(1,Math.round(survivalSeconds));
   overlay.innerHTML='<h1 class="sg-win-title">🏆 成功逃生！</h1><div class="sub">T O W N &nbsp; C L E A R</div><p>擊殺 '+kills+' 隻 ・ 武器分數 '+weaponScore+' ・ 存活 '+sec+' 秒</p><p class="go">找對小屋、守住佔領區，就能帶著補給活下去！</p><button class="actionBtn" type="button" onclick="location.reload()" hidden>↻ 再守一輪</button>';
-  overlay.classList.add('gun-won');
+  overlay.classList.add('gun-won', 'sg-start-result');
   overlay.classList.remove('hidden');
   const replay=overlay.querySelector('.actionBtn');
   function showReplay(){
@@ -2014,6 +2014,7 @@ function finishDefense(questionsDone=false){
   document.getElementById('btnPause').classList.add('hidden');
   const title=questionsDone?'本局單字已練完':'💀 小鎮失守';
   overlay.innerHTML='<h1>'+title+'</h1><div class="sub">T R Y &nbsp; A G A I N</div><p>擊殺 '+kills+' 隻 ・ 撐到第 '+wave+' 波</p><p class="go">看清屋頂字牌，進正確小屋守住 10 秒！</p><button class="actionBtn" type="button" onclick="location.reload()">↻ 再試一次</button>';
+  overlay.classList.add('sg-start-result');
   overlay.classList.remove('hidden');
   RoundReview.show('📚 守城本局學習回顧');
 }

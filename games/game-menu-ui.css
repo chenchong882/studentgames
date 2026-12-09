@@ -277,6 +277,7 @@ select,
   #overlay > .sub,
   #start-screen > .sub,
   #startScreen > .sub,
+  .sg-menu-content > .sub,
   .game-intro-line > span,
   #mixDesc,
   #mix-desc,
@@ -388,3 +389,168 @@ body[data-sg-game="runner"] #combo { right:72px; }
 .sg-voice-controls select:disabled { opacity:.6; }
 .sg-voice-picker summary { cursor:pointer; }
 .sg-voice-picker :focus-visible { outline:2px solid #ffe18a; outline-offset:3px; }
+
+.sg-menu-content { display:contents; }
+.sg-landscape-title { display:none; }
+
+@media (orientation:landscape) and (any-pointer:coarse) {
+  body .sg-start-screen:not(.sg-start-result) {
+    /* Equal gutters keep the card centered even when the notch is on one side. */
+    --sg-inline-gutter:calc(12px + max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
+    --sg-block-gutter:calc(8px + max(env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px)));
+    position:fixed;
+    inset:0;
+    align-items:center;
+    justify-content:flex-start !important;
+    gap:0;
+    padding:var(--sg-block-gutter) var(--sg-inline-gutter) !important;
+  }
+
+  body[data-sg-game="battle"] #start-screen.sg-start-screen {
+    z-index:30;
+    max-width:none;
+    background:#0d0d1a;
+  }
+
+  .sg-start-screen:not(.sg-start-result) > .sg-landscape-card {
+    box-sizing:border-box;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto auto;
+    grid-template-rows:auto minmax(0,1fr) auto;
+    grid-template-areas:"title guide back" "settings settings settings" "start start start";
+    align-items:center;
+    gap:8px !important;
+    width:min(708px,100%);
+    max-height:100%;
+    min-height:0;
+    margin:auto;
+    padding:12px clamp(12px,2.5vw,23px) 16px;
+    border:1px solid #526784;
+    border-radius:18px;
+    background:linear-gradient(#192a42,#101d30);
+    color:#f8fafc;
+    text-align:left;
+    box-shadow:0 16px 42px #03060db3;
+  }
+
+  .sg-start-screen:not(.sg-start-result) .sg-landscape-card > :is(h1,h2) {
+    grid-area:title;
+    margin:0 !important;
+    font-size:clamp(18px,3.2vw,25px) !important;
+    line-height:1.2 !important;
+    text-align:left;
+    overflow-wrap:anywhere;
+  }
+
+  .sg-start-screen .sg-landscape-title { display:block; }
+  .sg-start-screen:not(.sg-start-result) .sg-landscape-card > .sub,
+  .sg-start-screen:not(.sg-start-result) .sg-landscape-card > .game-intro-line > span { display:none !important; }
+
+  .sg-start-screen:not(.sg-start-result) .sg-landscape-card > .game-intro-line {
+    grid-area:guide;
+    min-height:0;
+    margin:0;
+  }
+
+  .sg-start-screen:not(.sg-start-result) .sg-landscape-card .dialog-actions { display:contents; }
+
+  .sg-start-screen:not(.sg-start-result) .sg-landscape-card .game-menu-return {
+    grid-area:back;
+    position:static !important;
+    border-color:#526784 !important;
+    background:#16243a !important;
+    box-shadow:none !important;
+    touch-action:manipulation;
+  }
+
+  body .sg-start-screen:not(.sg-start-result) .sg-landscape-card .sg-setup {
+    grid-area:settings;
+    align-self:stretch;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-content:start;
+    align-items:center;
+    gap:8px 12px;
+    width:100%;
+    min-height:0;
+    margin:0;
+    padding:8px 4px;
+    overflow-y:auto;
+    overflow-x:hidden;
+    overscroll-behavior:contain;
+    touch-action:pan-y;
+    border:solid #334761;
+    border-width:1px 0;
+    border-radius:0;
+    background:none;
+  }
+
+  .sg-start-screen:not(.sg-start-result) .sg-setup > * { min-width:0; }
+  body .sg-start-screen:not(.sg-start-result) .sg-setup .sg-course { margin:0; }
+  .sg-start-screen:not(.sg-start-result) .sg-voice-picker { grid-column:2; max-width:100%; }
+  .sg-start-screen:not(.sg-start-result) .sg-setup > :is(.sg-voice-picker[open],.sg-practice-settings,.sg-extra-settings) {
+    grid-column:1 / -1;
+  }
+
+  .sg-start-screen:not(.sg-start-result) .sg-practice-settings {
+    display:flex;
+    gap:16px;
+    align-items:flex-start;
+  }
+
+  .sg-start-screen:not(.sg-start-result) .sg-practice-settings > * { min-width:0; flex:3 1 0; }
+  .sg-start-screen:not(.sg-start-result) .sg-practice-settings > :nth-child(2) { flex:2 1 0; }
+  body .sg-start-screen:not(.sg-start-result) .sg-setup fieldset { margin:0; }
+  body .sg-start-screen:not(.sg-start-result) .sg-setup .sg-options button { min-height:44px; padding:6px 4px; }
+  body .sg-start-screen:not(.sg-start-result) .sg-setup .sg-note { margin:6px 0 0; }
+
+  .sg-start-screen:not(.sg-start-result) .sg-extra-settings {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:flex-start;
+    gap:8px;
+  }
+  .sg-extra-settings:empty { display:none !important; }
+
+  body .sg-start-screen:not(.sg-start-result) .sg-setup :is(.sg-voice-picker,.sg-extra-settings > details) {
+    min-width:0;
+    margin:0;
+    padding:0 9px;
+    border:1px solid #334761;
+    border-radius:8px;
+    background:#192941;
+  }
+  .sg-start-screen:not(.sg-start-result) .sg-extra-settings > details { flex:1 1 10rem; }
+  .sg-start-screen:not(.sg-start-result) .sg-extra-settings > details[open] { flex-basis:100%; }
+  body .sg-start-screen:not(.sg-start-result) .sg-setup details > summary { padding:10px 0; overflow-wrap:anywhere; }
+
+  body .sg-start-screen:not(.sg-start-result) .sg-landscape-card .sg-start-button {
+    grid-area:start;
+    justify-self:center;
+    position:static !important;
+    width:min(258px,100%) !important;
+    min-width:0;
+    margin:0 !important;
+    padding:8px 16px !important;
+    background:linear-gradient(#ffebac,#ffd66d) !important;
+    box-shadow:0 3px 0 #a46e24;
+    transform:none !important;
+    animation:none;
+  }
+
+  @media (max-width:600px) {
+    .sg-start-screen:not(.sg-start-result) .sg-practice-settings {
+      flex-direction:column;
+      align-items:stretch;
+      gap:12px;
+    }
+  }
+
+  @media (max-width:500px) {
+    .sg-start-screen:not(.sg-start-result) .sg-setup > .sg-voice-picker { grid-column:1 / -1; }
+    .sg-start-screen:not(.sg-start-result) .sg-landscape-card .game-menu-return {
+      padding-inline:8px !important;
+      font-size:12px !important;
+    }
+  }
+}

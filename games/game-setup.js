@@ -61,19 +61,25 @@ window.GameSetup = (() => {
     start.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); });
     // Keep the existing real button and its audio-unlock / gameplay handlers.
     if (config.id !== 'wordhunt') start.textContent = '開始遊戲';
+    const host = config.host ? document.querySelector(config.host) : start.parentElement;
     const panel = document.createElement('section'); panel.className = 'sg-setup'; panel.setAttribute('aria-label', '遊戲設定');
-    (config.host ? document.querySelector(config.host) : start.parentElement).insertBefore(panel, config.host ? document.querySelector(config.before || config.start) : start);
+    host.insertBefore(panel, config.before ? host.querySelector(config.before) : start);
     const receipt = document.createElement('p'); receipt.className = 'sg-course'; panel.append(receipt);
     window.WordAudio?.mountVoicePicker(panel);
+    const practice = document.createElement('div'); practice.className = 'sg-practice-settings'; panel.append(practice);
+    const extraSettings = document.createElement('div'); extraSettings.className = 'sg-extra-settings'; panel.append(extraSettings);
     const typeButtons = [], difficultyButtons = [];
     const typeNote = document.createElement('p'); typeNote.className = 'sg-note'; typeNote.id = 'sg-type-note'; typeNote.setAttribute('role', 'status');
-    function group(label) {
+    function group(label, note) {
+      const settings = document.createElement('div');
       const field = document.createElement('fieldset'); const legend = document.createElement('legend'); legend.textContent = label;
-      const row = document.createElement('div'); row.className = 'sg-options'; field.append(legend, row); panel.append(field); return row;
+      const row = document.createElement('div'); row.className = 'sg-options';
+      field.append(legend, row); settings.append(field, note); practice.append(settings);
+      return row;
     }
     let syncTextChoices;
     if (!config.fixedType) {
-      const row = group('練習題型');
+      const row = group('練習題型', typeNote);
       for (const [value, label] of [['text', '中英文字'], ['picture', '圖片題'], ['mixed', '混合練習']]) {
         const b = button(label, () => {
           preference = value; save('sgQuestionType', value);
@@ -82,20 +88,21 @@ window.GameSetup = (() => {
         b.dataset.value = value; b.setAttribute('aria-describedby', 'sg-type-note'); row.append(b); typeButtons.push(b);
       }
       if (config.textQuestions) syncTextChoices = addTextQuestions(row, config.textQuestions, sync);
+    } else {
+      practice.append(typeNote);
     }
-    panel.append(typeNote);
     let difficulty = read('sgGameDifficulty', '') || config.getDifficulty?.() || 'simple';
     if (!['simple', 'hard'].includes(difficulty)) difficulty = 'simple';
     const difficultyNote = document.createElement('p'); difficultyNote.className = 'sg-note'; difficultyNote.setAttribute('role', 'status');
     if (config.setDifficulty) {
-      const row = group('遊戲難度'); row.classList.add('sg-two-options');
+      const row = group('遊戲難度', difficultyNote); row.classList.add('sg-two-options');
       for (const [value, label] of [['simple', '簡單'], ['hard', '困難']]) {
         const b = button(label, () => {
           difficulty = value; save('sgGameDifficulty', value); config.setDifficulty(value); sync();
         });
         b.dataset.value = value; row.append(b); difficultyButtons.push(b);
       }
-      panel.append(difficultyNote); config.setDifficulty(difficulty);
+      config.setDifficulty(difficulty);
     }
     function sync() {
       const available = !!config.hasPictures?.();
@@ -123,7 +130,7 @@ window.GameSetup = (() => {
       if (detail && !panel.contains(detail)) {
         const details = document.createElement('details'); details.className = 'sg-data-details';
         const summary = document.createElement('summary'); summary.textContent = '查看題庫載入明細';
-        detail.classList.remove('lesson-floating-receipt'); details.append(summary, detail); panel.append(details);
+        detail.classList.remove('lesson-floating-receipt'); details.append(summary, detail); extraSettings.append(details);
       }
       config.syncExtra?.(selected);
     }
@@ -153,7 +160,15 @@ window.GameSetup = (() => {
       el.addEventListener('click', e => e.stopPropagation());
     }
     for (const selector of config.advanced || []) {
-      const extra = document.querySelector(selector); if (extra) panel.append(extra);
+      const extra = document.querySelector(selector); if (extra) extraSettings.append(extra);
+    }
+    if (shell === host) {
+      const card = document.createElement('div');
+      card.className = 'sg-menu-content sg-landscape-card';
+      card.append(...host.childNodes);
+      host.append(card);
+    } else {
+      host.classList.add('sg-landscape-card');
     }
     if (pause && shell) {
       const syncPauseVisibility = () => pause.classList.toggle('sg-suppressed', !shell.hidden && getComputedStyle(shell).display !== 'none');

@@ -664,11 +664,11 @@
     }
 
 </style>
-    <link rel="stylesheet" href="game-menu-ui.css?v=question-voice">
+    <link rel="stylesheet" href="game-menu-ui.css?v=landscape-menu">
     <link rel="stylesheet" href="game-orientation.css">
 <script src="game-orientation.js" data-all-devices></script>
 <script src="lesson-data.js"></script>
-<script src="game-setup.js?v=question-voice"></script>
+<script src="game-setup.js?v=landscape-menu"></script>
 <script src="game-runtime.js"></script>
 <script src="background-music.js?v=music-ducking"></script>
 </head>
@@ -1446,6 +1446,7 @@
     /* 開始／結束畫面（HTML 覆蓋層）：非遊玩中顯示，結束時帶出成績 */
     function updateStartScreen() {
         if (!startScreenEl) return;
+        startScreenEl.classList.toggle("sg-start-result", gamePhase === "ENDED");
         if (gamePhase === "PLAYING") {
             startScreenEl.classList.add("hidden");
             return;

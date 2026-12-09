@@ -213,8 +213,9 @@
   .screen.hidden { display:none; }
   /* 空間足夠時維持置中；手機高度不足時 auto margin 會歸零，內容可從頂端完整捲動。 */
   .screen > :first-child { margin-top:auto; }
+  #startScreen .sg-menu-content > h1 { margin-top:auto; }
   .screen > :last-child:not(.game-menu-return),
-  #startScreen > #startBtn { margin-bottom:auto; }
+  #startScreen #startBtn { margin-bottom:auto; }
   #startScreen .game-menu-return { position:absolute !important; }
   .screen h1 { font-size:32px; margin-bottom:6px; text-shadow:0 3px 6px rgba(0,0,0,.4); }
   .screen .sub { font-size:15px; opacity:.92; margin-bottom:16px; }
@@ -333,11 +334,11 @@
     #qhud, #toast, #char, .part { transition-duration:.01ms !important; }
   }
 </style>
-<link rel="stylesheet" href="game-menu-ui.css?v=question-voice">
+<link rel="stylesheet" href="game-menu-ui.css?v=landscape-menu">
 <link rel="stylesheet" href="game-orientation.css">
 <script src="game-orientation.js"></script>
 <script src="lesson-data.js"></script>
-<script src="game-setup.js?v=question-voice"></script>
+<script src="game-setup.js?v=landscape-menu"></script>
 <script src="game-runtime.js"></script>
 <script src="background-music.js?v=music-ducking"></script>
 </head>

@@ -100,9 +100,9 @@
         }
 
 </style>
-    <link rel="stylesheet" href="game-menu-ui.css?v=question-voice">
+    <link rel="stylesheet" href="game-menu-ui.css?v=landscape-menu">
 <script src="lesson-data.js"></script>
-<script src="game-setup.js?v=question-voice"></script>
+<script src="game-setup.js?v=landscape-menu"></script>
 <script src="game-runtime.js"></script>
 <script src="../data/word-audio-manifest.js"></script>
 <script src="../data/word-audio-profiles.js"></script>
@@ -763,6 +763,7 @@
             grid.classList.add('locked');
             const stars = starsFor(seconds, levelIndex);
             results[levelIndex] = { seconds, stars };
+            overlay.classList.add('sg-start-result');
             dialogTitle.textContent = `第 ${levelIndex + 1} 關完成！`;
             dialogText.textContent = `你花了 ${seconds} 秒，拿到 ${stars} 顆星！`;
             wordHuntInfo.hidden = true;
@@ -853,6 +854,7 @@
             pauseButton.hidden = true;
             hintButton.hidden = true;
             updateHintButton();
+            overlay.classList.remove('sg-start-result');
             dialogTitle.textContent = '單字獵人';
             dialogText.textContent = `題庫 ${words.length} 字，本局最多抽 ${Math.min(12, words.length)} 個不同單字，分 ${gameLevels.length} 關練習。`;
             wordHuntInfo.hidden = false;
