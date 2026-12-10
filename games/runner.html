@@ -530,10 +530,17 @@ function shade(hex, f){
 let ac = null;
 RoundReview.setAudioContext(()=>ac);
 const noiseBuffers = new Map();
+function unlockEffects(){
+  if (WordAudio.holdsContext()) return;
+  try {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!ac && Context) ac = new Context();
+    if (ac && ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {});
+  } catch(e){}
+}
 function tone(freq, dur, delay, type){
   try {
-    if (WordAudio.holdsContext()) return;
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (!ac || WordAudio.holdsContext()) return;
     const o = ac.createOscillator(), g = ac.createGain();
     o.type = type || 'sine'; o.frequency.value = freq;
     const t0 = ac.currentTime + (delay || 0);
@@ -551,8 +558,7 @@ const sndPass  = () => { tone(420,.08,0,'triangle'); };
 // 音高滑音（馬力歐式跳躍「蹬」聲用）
 function sweep(f0, f1, dur, type, vol){
   try {
-    if (WordAudio.holdsContext()) return;
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (!ac || WordAudio.holdsContext()) return;
     const o = ac.createOscillator(), g = ac.createGain();
     o.type = type || 'square';
     const t0 = ac.currentTime;
@@ -567,8 +573,7 @@ function sweep(f0, f1, dur, type, vol){
 // 帶通白噪音（滑地板「刷」聲用）
 function noiseBurst(dur, vol, freq){
   try {
-    if (WordAudio.holdsContext()) return;
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (!ac || WordAudio.holdsContext()) return;
     const n = Math.floor(ac.sampleRate * dur);
     const key = ac.sampleRate + ':' + n;
     let buf = noiseBuffers.get(key);
@@ -1231,6 +1236,13 @@ function loop(now){
 }
 
 /* ================= 輸入 ================= */
+function retryEffectsAfterInput(e){
+  if (!e.isTrusted || e.repeat || e.key === 'Escape' || document.hidden || paused || guideOpen || state !== 'play') return;
+  unlockEffects();
+}
+for (const type of ['click', 'touchend', 'keydown']) {
+  window.addEventListener(type, retryEffectsAfterInput, { capture: true, passive: true });
+}
 function nearestGateInLockRange(){
   let best = null;
   obstacles.forEach(o => { if (!o.resolved && (!best || o.dist < best.dist)) best = o; });
@@ -1326,6 +1338,7 @@ function startGame(){
   if (GameOrientation.blocked() || !GameData.ready()) return;
   startBgm();
   WordAudio.unlock();
+  unlockEffects();
   RoundReview.reset();
   obstacles.forEach(o => { stopGateSpeech(o); o.el.remove(); });
   obstacles = [];
@@ -1392,7 +1405,10 @@ function togglePause(){
   $('pauseScreen').classList.toggle('hidden', !paused);
   if (paused) WordAudio.stop();
   duckBgm(paused);
-  if (!paused && state === 'play') startGateSpeech(spokenGate);
+  if (!paused) {
+    unlockEffects();
+    if (state === 'play') startGateSpeech(spokenGate);
+  }
 }
 function returnToMainMenu(){
   if(window.WordAudio)WordAudio.stop();
