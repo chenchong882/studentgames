@@ -199,8 +199,6 @@ body:not([data-phase="grid"]) .grid-scrim {
   width: min(470px,46%);
 }
 
-.grid-settings { display:contents; }
-
 .course-type {
   display: flex;
   align-items: center;
@@ -1931,80 +1929,4 @@ body.boosting .streaks {
     width: auto;
   }
   #hud #feedback.picture-feedback { max-width: none; }
-}
-
-@media (orientation:landscape) and (any-pointer:coarse) {
-  body[data-phase="grid"] {
-    --grid-bar: calc(44px + max(env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px)));
-    --grid-gutter: calc(12px + max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)));
-    grid-template-rows: var(--grid-bar) minmax(0,1fr) var(--grid-bar);
-  }
-  body[data-phase="grid"] :is(.topbar,footer) { padding-inline:var(--grid-gutter); }
-  body[data-phase="grid"] .topbar button { min-height:44px; }
-  .grid-scrim { background:#0b18279c; }
-
-  #grid-card {
-    left:50%;
-    top:50%;
-    transform:translate(-50%,-50%);
-    width:min(708px,calc(100% - var(--grid-gutter) - var(--grid-gutter)));
-    max-height:calc(100% - 12px);
-    overflow-y:auto;
-    overscroll-behavior:contain;
-    touch-action:pan-y;
-    display:flex;
-    flex-direction:column;
-    align-items:stretch;
-    gap:8px;
-    padding:12px clamp(12px,2.5vw,23px) 16px;
-    border:1px solid #526784;
-    border-radius:18px;
-    background:linear-gradient(#192a42,#101d30);
-    box-shadow:0 16px 42px #03060db3;
-    text-align:center;
-  }
-  #grid-card > * { flex-shrink:0; }
-  #grid-card > .course-type { display:none; }
-  #grid-card h1 {
-    position:static;
-    width:auto;
-    height:auto;
-    clip-path:none;
-    overflow:visible;
-    margin:0;
-    font-size:24px;
-    line-height:1;
-  }
-  #grid-card h1 br { display:none; }
-  #grid-card h1 em { margin-inline-start:.18em; }
-  #grid-card h2 { margin:0; font-size:20px; }
-  #grid-card .grid-settings {
-    display:grid;
-    grid-template-columns:repeat(2,minmax(0,1fr));
-    align-content:start;
-    gap:8px 12px;
-    flex:0 1 auto;
-    min-height:60px;
-    overflow-y:auto;
-    overscroll-behavior:contain;
-    padding:4px;
-  }
-  .grid-settings > :is(.race-facts,.race-options) { grid-column:1 / -1; }
-  #grid-card .race-facts { justify-content:center; flex-wrap:wrap; gap:4px 12px; margin:0; }
-  #grid-card .race-options { width:100%; margin:0; text-align:left; }
-  #grid-card :is(#voice-picker,.course-choice) { width:100%; min-width:0; margin:0; text-align:left; }
-  #grid-card .course-choice select { min-height:44px; }
-  #grid-card .launch-tip { margin:0; }
-  #grid-card #lesson { max-width:100%; }
-  #grid-card #start {
-    align-self:center;
-    justify-content:center;
-    width:min(258px,100%);
-    min-width:0;
-    min-height:44px;
-    border-radius:10px;
-    background:linear-gradient(#ffebac,#ffd66d);
-    color:#172033;
-    box-shadow:0 3px 0 #a46e24;
-  }
 }
