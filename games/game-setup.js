@@ -16,7 +16,7 @@ window.GameSetup = (() => {
     const heading = field.querySelector('legend');
     const label = document.createElement('span');
     label.id = 'sg-practice-label';
-    label.textContent = heading.textContent;
+    label.append(...heading.childNodes);
     field.setAttribute('aria-labelledby', label.id);
     heading.className = 'sg-type-heading';
 
@@ -67,19 +67,27 @@ window.GameSetup = (() => {
     const receipt = document.createElement('p'); receipt.className = 'sg-course'; panel.append(receipt);
     window.WordAudio?.mountVoicePicker(panel);
     const practice = document.createElement('div'); practice.className = 'sg-practice-settings'; panel.append(practice);
+    if (config.setupSteps) panel.prepend(practice);
     const extraSettings = document.createElement('div'); extraSettings.className = 'sg-extra-settings'; panel.append(extraSettings);
     const typeButtons = [], difficultyButtons = [];
     const typeNote = document.createElement('p'); typeNote.className = 'sg-note'; typeNote.id = 'sg-type-note'; typeNote.setAttribute('role', 'status');
-    function group(label, note) {
+    function group(label, note, step) {
       const settings = document.createElement('div');
       const field = document.createElement('fieldset'); const legend = document.createElement('legend'); legend.textContent = label;
+      if (config.setupSteps) {
+        const stepLabel = document.createElement('span');
+        stepLabel.className = 'sg-step-label';
+        stepLabel.lang = 'en';
+        stepLabel.textContent = `Step ${step}`;
+        legend.prepend(stepLabel, ' ');
+      }
       const row = document.createElement('div'); row.className = 'sg-options';
       field.append(legend, row); settings.append(field, note); practice.append(settings);
       return row;
     }
     let syncTextChoices;
     if (!config.fixedType) {
-      const row = group('練習題型', typeNote);
+      const row = group('練習題型', typeNote, 1);
       for (const [value, label] of [['text', '中英文字'], ['picture', '圖片題'], ['mixed', '混合練習']]) {
         const b = button(label, () => {
           preference = value; save('sgQuestionType', value);
@@ -95,7 +103,7 @@ window.GameSetup = (() => {
     if (!['simple', 'hard'].includes(difficulty)) difficulty = 'simple';
     const difficultyNote = document.createElement('p'); difficultyNote.className = 'sg-note'; difficultyNote.setAttribute('role', 'status');
     if (config.setDifficulty) {
-      const row = group('遊戲難度', difficultyNote); row.classList.add('sg-two-options');
+      const row = group('遊戲難度', difficultyNote, 2); row.classList.add('sg-two-options');
       for (const [value, label] of [['simple', '簡單'], ['hard', '困難']]) {
         const b = button(label, () => {
           difficulty = value; save('sgGameDifficulty', value); config.setDifficulty(value); sync();
