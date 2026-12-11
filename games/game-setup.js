@@ -12,22 +12,14 @@ window.GameSetup = (() => {
     b.addEventListener('click', action); return b;
   }
   function addTextQuestions(row, settings, refresh) {
-    const field = row.parentElement;
-    const heading = field.querySelector('legend');
-    const label = document.createElement('span');
-    label.id = 'sg-practice-label';
-    label.append(...heading.childNodes);
-    field.setAttribute('aria-labelledby', label.id);
-    heading.className = 'sg-type-heading';
-
-    const choices = document.createElement('span');
+    const choices = document.createElement('div');
     choices.className = 'sg-options sg-two-options sg-text-choices';
     choices.id = 'sg-text-choices';
     choices.setAttribute('role', 'group');
     choices.setAttribute('aria-label', '中英文字出題方式');
     const textButton = row.querySelector('[data-value="text"]');
     textButton.setAttribute('aria-controls', choices.id);
-    heading.replaceChildren(label, choices);
+    row.after(choices);
     function choose(value) {
       settings.set(value);
       refresh();
@@ -55,7 +47,9 @@ window.GameSetup = (() => {
     if (!start) return;
     document.body.dataset.sgGame = config.id;
     const shell = document.querySelector(config.shell);
+    const hasSetupSteps = !config.fixedType && Boolean(config.setDifficulty);
     shell?.classList.add('sg-start-screen');
+    shell?.classList.toggle('sg-start-steps', hasSetupSteps);
     if (config.legacy) document.querySelectorAll(config.legacy).forEach(el => { el.dataset.sgLegacy = 'true'; el.style.setProperty('display', 'none', 'important'); });
     start.classList.add('sg-start-button');
     start.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); });
@@ -67,14 +61,14 @@ window.GameSetup = (() => {
     const receipt = document.createElement('p'); receipt.className = 'sg-course'; panel.append(receipt);
     window.WordAudio?.mountVoicePicker(panel);
     const practice = document.createElement('div'); practice.className = 'sg-practice-settings'; panel.append(practice);
-    if (config.setupSteps) panel.prepend(practice);
+    if (hasSetupSteps) panel.prepend(practice);
     const extraSettings = document.createElement('div'); extraSettings.className = 'sg-extra-settings'; panel.append(extraSettings);
     const typeButtons = [], difficultyButtons = [];
     const typeNote = document.createElement('p'); typeNote.className = 'sg-note'; typeNote.id = 'sg-type-note'; typeNote.setAttribute('role', 'status');
     function group(label, note, step) {
       const settings = document.createElement('div');
       const field = document.createElement('fieldset'); const legend = document.createElement('legend'); legend.textContent = label;
-      if (config.setupSteps) {
+      if (hasSetupSteps) {
         const stepLabel = document.createElement('span');
         stepLabel.className = 'sg-step-label';
         stepLabel.lang = 'en';

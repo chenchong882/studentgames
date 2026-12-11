@@ -581,35 +581,6 @@
     #miner-startscreen.miner-review-prompt #miner-start-btn,
     #miner-startscreen.miner-review-prompt #miner-guide-open,
     #miner-startscreen.miner-review-prompt .game-menu-return { display:none !important; }
-    #miner-startscreen .sg-step-label { display:inline-block; margin-inline-end:4px; padding:3px 7px;
-        border-radius:5px; background:#ffe18a; color:#172033; font:800 12px/1.2 Arial,sans-serif; white-space:nowrap; }
-    @media (orientation:landscape) and (any-pointer:coarse) {
-        /* 橫向的開始按鈕已在卡片內，讓卡片使用舊版預留的底部空間。 */
-        #miner-startscreen.sg-start-screen:not(.sg-start-result) {
-            padding:var(--sg-block-gutter) var(--sg-inline-gutter) !important;
-        }
-        #miner-startscreen:not(.sg-start-result) .sg-landscape-card { gap:10px !important; }
-        #miner-startscreen:not(.sg-start-result) .sg-setup { padding:12px clamp(6px,1.8vw,16px); }
-        #miner-startscreen:not(.sg-start-result) .sg-practice-settings .sg-options button { min-height:46px; font-size:14px; }
-        #miner-startscreen:not(.sg-start-result) .sg-landscape-card .sg-start-button { width:min(232px,100%) !important; }
-    }
-    @media (orientation:landscape) and (any-pointer:coarse) and (min-width:601px) {
-        #miner-startscreen:not(.sg-start-result) .sg-practice-settings {
-            --miner-step-gap:clamp(20px,4.6vw,40px);
-            align-items:stretch; gap:var(--miner-step-gap);
-        }
-        #miner-startscreen:not(.sg-start-result) .sg-practice-settings > :nth-child(2) { position:relative; }
-        #miner-startscreen:not(.sg-start-result) .sg-practice-settings > :nth-child(2)::before {
-            content:""; position:absolute; inset-block:0; inset-inline-start:calc(var(--miner-step-gap) / -2);
-            border-inline-start:1px solid #334761;
-        }
-        #miner-startscreen:not(.sg-start-result) .sg-practice-settings .sg-options {
-            grid-template-columns:repeat(3,minmax(0,100px)); gap:12px;
-        }
-        #miner-startscreen:not(.sg-start-result) .sg-practice-settings .sg-two-options {
-            grid-template-columns:repeat(2,minmax(0,104px));
-        }
-    }
     /* 平板橫放仍保留上下排列，礦坑左右不再放資訊面板。 */
     @media (max-height:500px) {
         .shell { grid-template-rows:44px minmax(0,1fr) 80px; gap:4px; }
@@ -693,11 +664,11 @@
     }
 
 </style>
-    <link rel="stylesheet" href="game-menu-ui.css?v=landscape-menu">
+    <link rel="stylesheet" href="game-menu-ui.css?v=setup-steps">
     <link rel="stylesheet" href="game-orientation.css">
 <script src="game-orientation.js" data-all-devices></script>
 <script src="lesson-data.js"></script>
-<script src="game-setup.js?v=miner-steps"></script>
+<script src="game-setup.js?v=setup-steps"></script>
 <script src="game-runtime.js"></script>
 <script src="background-music.js?v=music-ducking"></script>
 </head>
@@ -3121,7 +3092,6 @@
 
 GameSetup.register({
   id:'miner', shell:'#miner-startscreen', start:'#miner-start-btn', legacy:'.ss-modes', pause:'#miner-settings-btn',
-  setupSteps:true,
   hasPictures:hasPicBank, count:()=>vocabulary.length, getDifficulty:()=>minerMode,
   setDifficulty:m=>document.querySelector(`.ss-mode-btn[data-mode="${m}"]`).click(),
   hints:{simple:'標準礦車與鉤索節奏。',hard:'鉤索擺速與過關分數門檻提高 20%。'}
