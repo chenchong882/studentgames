@@ -544,13 +544,15 @@ let horizonY = 0, focal = 0, sceneTime = 0;
 function resize() {
   DPR = GameRuntime.pixelRatio();
   const oldW=W,oldH=H,rect=canvas.getBoundingClientRect();
-  W=Math.max(1,Math.round(rect.width));H=Math.max(1,Math.round(rect.height));
+  if (rect.width < 1 || rect.height < 1) return;
+  W=Math.round(rect.width);H=Math.round(rect.height);
   if(oldW&&oldH&&(oldW!==W||oldH!==H)){
     const sx=W/oldW,sy=H/oldH;
     game.aimX=Math.max(0,Math.min(W,game.aimX*sx));game.aimY=Math.max(0,Math.min(H,game.aimY*sy));
     for(const r of game.rockets){r.x0*=sx;r.x1*=sx;r.sceneX*=sx;r.y0*=sy;r.y1*=sy;r.sceneY*=sy;}
     for(const p of [...game.particles,...game.splashes]){p.x*=sx;p.y*=sy;}
-    dragId=null;shipLabelsDirty=true;
+    dragNeedsOrigin = true;
+    shipLabelsDirty=true;
   }
   if(oldW)for(const ship of game.ships)ship.labelLayout=null; // 字型載入或版面重排時重算字卡。
   const width=Math.round(W*DPR),height=Math.round(H*DPR);
@@ -1810,13 +1812,16 @@ $("resume-btn").addEventListener("click", togglePause);
 $("menu-btn").addEventListener("click", () => window.openGameExitConfirm());
 
 /* ════════════════ 觸控手勢 ════════════════ */
-let dragId = null, dragX = 0, dragY = 0;
+let dragId = null, dragX = 0, dragY = 0, dragNeedsOrigin = false;
 
 canvas.addEventListener("touchstart", e => {
   e.preventDefault();
-  if (dragId !== null) return;
+  // 轉向時瀏覽器可能中斷舊觸點；僅讓仍在畫布上的手指保有準星。
+  if (dragId !== null && Array.from(e.targetTouches).some(t => t.identifier === dragId &&
+      !Array.from(e.changedTouches).some(start => start.identifier === dragId))) return;
   const t = e.changedTouches[0];
   dragId = t.identifier;
+  dragNeedsOrigin = false;
   dragX = t.clientX; dragY = t.clientY;
 }, { passive: false });
 
@@ -1826,7 +1831,8 @@ canvas.addEventListener("touchmove", e => {
     if (t.identifier !== dragId) continue;
     const mvX = t.clientX - dragX, mvY = t.clientY - dragY;
     dragX = t.clientX; dragY = t.clientY;
-    moveAim(mvX, mvY);
+    if (!dragNeedsOrigin) moveAim(mvX, mvY);
+    dragNeedsOrigin = false;
   }
 }, { passive: false });
 
