@@ -349,6 +349,9 @@
   #sky-chips { gap:4px; padding:0 12px; }
   #sky-chips .bigchip { font-size:18px; padding:4px 10px; max-width:100%; overflow-wrap:anywhere; }
   #toast { max-width:calc(100vw - 24px); white-space:normal; overflow-wrap:anywhere; }
+  @media (orientation:portrait) and (max-width:380px) {
+    #ammo-label { top:calc(46px + env(safe-area-inset-top)); left:calc(12px + env(safe-area-inset-left)); right:auto; min-width:0; padding:3px 8px; }
+  }
   @media(orientation:landscape) and (max-height:500px) {
     #sky-question { top:calc(8px + env(safe-area-inset-top)); left:calc(212px + env(safe-area-inset-left)); right:calc(220px + env(safe-area-inset-right)); }
     #sky-title { display:none; }
@@ -1813,6 +1816,28 @@ $("menu-btn").addEventListener("click", () => window.openGameExitConfirm());
 
 /* ════════════════ 觸控手勢 ════════════════ */
 let dragId = null, dragX = 0, dragY = 0, dragNeedsOrigin = false;
+
+// 一指還在瞄準時，瀏覽器可能省略另一指點按按鈕的 click。
+let secondFingerButton = null;
+document.addEventListener("touchstart", e => {
+  const button = e.target.closest("button");
+  if (!button || button.disabled || button.id === "fire-btn" ||
+      !Array.from(e.touches).some(t => t.target === canvas)) return;
+  secondFingerButton = { button, id: e.changedTouches[0].identifier };
+}, { capture: true, passive: true });
+
+function finishButtonTouch(e) {
+  if (!secondFingerButton) return;
+  const { button, id } = secondFingerButton;
+  const touch = Array.from(e.changedTouches).find(t => t.identifier === id);
+  if (!touch) return;
+  secondFingerButton = null;
+  if (e.type === "touchcancel") return;
+  e.preventDefault();
+  if (button.contains(document.elementFromPoint(touch.clientX, touch.clientY))) button.click();
+}
+document.addEventListener("touchend", finishButtonTouch, { capture: true, passive: false });
+document.addEventListener("touchcancel", finishButtonTouch, { capture: true, passive: true });
 
 canvas.addEventListener("touchstart", e => {
   e.preventDefault();
