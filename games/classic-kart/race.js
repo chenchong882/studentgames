@@ -794,7 +794,7 @@
     const readingDistance = questionMode === 'listen-picture'
       ? (question ? pictureLead : clamp(75 + car.speed * 5.65, 175, pictureLead))
       : (question ? 335 : clamp(45 + car.speed * 3.65, 140, 325));
-    const lane = ClassicGates.crossingLane(track, target, from, progress, previous.lateral, projection.lateral);
+    const lane = ClassicGates.crossingLane(track, target, from, progress, previousPose, car);
     if (lane !== null) {
       scoreGate(gateIndex, lane);
     }
@@ -1193,31 +1193,61 @@
   stage.addEventListener('pointerdown', e => {
     if (e.pointerType === 'touch' && ['grid', 'matching'].includes(phase)) touchDriving = true;
   });
-  function steerAt(e) {
+  function steerAt(source, e) {
     const bounds = steeringPad.getBoundingClientRect();
     const offset = e.clientX - (bounds.left + bounds.width / 2);
     const neutral = clamp(bounds.width * .045, 5, 12);
     const inside = e.clientX >= bounds.left && e.clientX <= bounds.right && e.clientY >= bounds.top && e.clientY <= bounds.bottom;
-    setSteering(e.pointerId, !inside || Math.abs(offset) <= neutral ? null : offset < 0 ? 'left' : 'right');
+    setSteering(source, !inside || Math.abs(offset) <= neutral ? null : offset < 0 ? 'left' : 'right');
+  }
+  // Safari can lose a pointer release. Use one event stream per finger and
+  // reconcile with the live touch list even when the next tap is outside the pad.
+  const touchSteering = 'ontouchstart' in window;
+  const touchSource = touch => 'touch:' + touch.identifier;
+  const isTouchSource = source => typeof source === 'string' && source.startsWith('touch:');
+  function syncSteeringTouches(e) {
+    const starting = e.type === 'touchstart';
+    if (steeringSources.size) {
+      const active = new Set(Array.from(e.touches, touchSource));
+      for (const source of steeringSources.keys()) {
+        if (isTouchSource(source) && !active.has(source)) setSteering(source, undefined);
+      }
+    }
+    if (!starting && e.type !== 'touchmove') return;
+    for (const touch of e.changedTouches) {
+      const source = touchSource(touch);
+      if (starting) {
+        // An identifier may be reused after an interrupted gesture.
+        setSteering(source, undefined);
+        if (!steeringPad.contains(touch.target) || (phase !== 'countdown' && phase !== 'race')) continue;
+        touchDriving = true;
+      } else if (!steeringSources.has(source)) continue;
+      steerAt(source, touch);
+    }
+  }
+  if (touchSteering) {
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'])
+      window.addEventListener(type, syncSteeringTouches, { capture: true, passive: true });
   }
   steeringPad.addEventListener('pointerdown', e => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || (touchSteering && e.pointerType === 'touch')) return;
     e.preventDefault();
     touchDriving = true;
     steeringPad.setPointerCapture(e.pointerId);
-    steerAt(e);
+    steerAt(e.pointerId, e);
   });
   steeringPad.addEventListener('pointermove', e => {
-    if (steeringSources.has(e.pointerId)) steerAt(e);
+    if (steeringSources.has(e.pointerId)) steerAt(e.pointerId, e);
   });
-  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    steeringPad.addEventListener(event, e => {
-      if (event !== 'lostpointercapture' || e.target === steeringPad) setSteering(e.pointerId, undefined);
-    });
-  }
+  const releaseSteering = e => setSteering(e.pointerId, undefined);
+  for (const event of ['pointerup', 'pointercancel'])
+    window.addEventListener(event, releaseSteering, true);
+  steeringPad.addEventListener('lostpointercapture', e => {
+    if (e.target === steeringPad) releaseSteering(e);
+  });
   window.addEventListener('orientationchange', () => {
     for (const source of steeringSources.keys()) {
-      if (typeof source === 'number') setSteering(source, undefined);
+      if (typeof source === 'number' || isTouchSource(source)) setSteering(source, undefined);
     }
   });
   for (const b of document.querySelectorAll('[data-drive]')) {

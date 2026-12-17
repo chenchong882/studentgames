@@ -139,9 +139,34 @@
     plates.forEach((_, i) => set(i, null));
     return { set };
   }
-  function answerLane(lateral, halfWidth) {
-    if (lateral < -halfWidth/3) return 0;
-    return lateral < halfWidth/3 ? 1 : 2;
+  // Chassis bounds in metres, including the bumpers and outer wheels in kart.js.
+  const front = 1.50, rear = 1.38, side = 1.01;
+  const reach = Math.hypot(front, side);
+  function footprint(pose, gate) {
+    const dx = pose.x - gate.x, dz = pose.z - gate.z;
+    const along = dx * gate.tx + dz * gate.tz, across = -dx * gate.tz + dz * gate.tx;
+    const yaw = pose.yaw - Math.atan2(gate.tx, -gate.tz);
+    const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    return {
+      leading: along + Math.max(front * cos, -rear * cos) + side * Math.abs(sin),
+      left: across + Math.min(front * sin, -rear * sin) - side * Math.abs(cos),
+      right: across + Math.max(front * sin, -rear * sin) + side * Math.abs(cos)
+    };
+  }
+
+  function answerLane(left, right, halfWidth, approach) {
+    const width = halfWidth * 2 / 3;
+    let best = 0, most = -1;
+    for (let lane = 0; lane < 3; lane++) {
+      const start = lane * width - halfWidth;
+      const overlap = Math.max(0, Math.min(right, start + width) - Math.max(left, start));
+      // An exact split keeps the approach side. Never consult the correct answer.
+      if (overlap > most + 1e-9 || (Math.abs(overlap - most) <= 1e-9 && approach > start)) {
+        best = lane;
+        most = overlap;
+      }
+    }
+    return best;
   }
 
   function stationFor(track, gateIndex) {
@@ -149,10 +174,15 @@
     return Math.floor(gateIndex / count) * track.length + track.gates[gateIndex % count];
   }
 
-  function crossingLane(track, station, from, to, previousLateral, lateral) {
-    if (!(from < station && station <= to)) return null;
-    const fraction = (station - from) / (to - from);
-    return answerLane(previousLateral + (lateral - previousLateral) * fraction, track.halfWidth);
+  function crossingLane(track, station, from, to, previousPose, pose) {
+    if (to <= from || to + reach < station || from >= station) return null;
+    const gate = track.sample(station), end = footprint(pose, gate);
+    if (end.leading < 0 && to < station) return null;
+    // Interpolate both edges at first contact, before a late turn can change the answer.
+    const start = footprint(previousPose, gate);
+    const t = start.leading >= 0 ? 0 : end.leading <= 0 ? 1 : -start.leading / (end.leading - start.leading);
+    return answerLane(start.left + (end.left - start.left) * t,
+      start.right + (end.right - start.right) * t, track.halfWidth, (start.left + start.right) / 2);
   }
 
   window.ClassicGates = { prepare, pictureWords, questions, build, answerLane, stationFor, crossingLane };
