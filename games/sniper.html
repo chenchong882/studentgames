@@ -458,7 +458,7 @@
 <script src="word-audio.js?v=music-ducking"></script>
 <script src="../data/example-audio-manifest.js"></script>
 <script src="example-audio.js"></script>
-<script src="round-review.js?v=question-voice"></script>
+<script src="round-review.js?v=picture-review"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -940,7 +940,7 @@ function startRound(){
   while(chosen.length<FLOORS)chosen.push(null);
   chosen = shuffle(chosen);
   intelMode = roundType;
-  RoundReview.begin({prompt:roundType==='cloze'?answer.cloze.replace(/\{W\}/g,'＿＿＿'):(roundType==='cn2en'?answer.meaning:answer.word),answer:answer.word,meaning:answer.meaning});
+  RoundReview.begin({prompt:roundType==='cloze'?answer.cloze.replace(/\{W\}/g,'＿＿＿'):(roundType==='cn2en'?answer.meaning:answer.word),answer:answer.word,meaning:answer.meaning,picture:roundType==='en2pic'?answer.emoji:''});
 
   // 風速: 簡單模式全程無風；其他模式前 4 關無風，之後逐步加入
   wind = mode==='hard' && roundNo>4 ? rand(-1,1)*Math.min(0.4,(roundNo-4)*0.08) : 0;

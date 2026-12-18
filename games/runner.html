@@ -441,7 +441,7 @@
 <script src="../data/word-audio-manifest.js"></script>
 <script src="../data/word-audio-profiles.js"></script>
 <script src="word-audio.js?v=music-ducking"></script>
-<script src="round-review.js?v=question-voice"></script>
+<script src="round-review.js?v=picture-review"></script>
 <script>
 'use strict';
 
@@ -1063,7 +1063,7 @@ function runnerReviewRecord(q){
   const label=document.createElement('div');label.innerHTML=q.q;
   const prompt=label.textContent.trim(),answer=q.opts[DIRS.indexOf(q.answerDir)];
   const entry=runnerPool&&runnerPool.find(w=>w.word===q.say);
-  if(entry)return {prompt,answer:entry.word,meaning:entry.chinese,kind:'word'};
+  if(entry)return {prompt,answer:entry.word,meaning:entry.chinese,kind:'word',picture:q.bigOpts?entry.emoji:''};
   const cn=prompt.match(/^「(.+)」的英文是/),en=prompt.match(/^「?([A-Za-z][A-Za-z .'-]*?)」?\s*的中文是/);
   if(cn)return {prompt,answer,meaning:cn[1],kind:'word'};
   if(en)return {prompt,answer:en[1],meaning:answer,kind:'word'};

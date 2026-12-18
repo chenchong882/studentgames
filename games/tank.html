@@ -312,7 +312,7 @@
 <script src="../data/word-audio-manifest.js"></script>
 <script src="../data/word-audio-profiles.js"></script>
 <script src="word-audio.js?v=music-ducking"></script>
-<script src="round-review.js?v=question-voice"></script>
+<script src="round-review.js?v=picture-review"></script>
 <script>
 'use strict';
 /* ============ 工具 ============ */
@@ -1175,7 +1175,7 @@ function startRound(){
   const wrongs=otherWords(entry,picked.length-1,pool);
   const ci=(Math.random()*picked.length)|0;
   round={entry,t:modeCfg().roundT,items:[],rtype};
-  RoundReview.begin({prompt:rtype==='cn2en'?entry.zh:entry.en,answer:entry.en,meaning:entry.zh});
+  RoundReview.begin({prompt:rtype==='cn2en'?entry.zh:entry.en,answer:entry.en,meaning:entry.zh,picture:rtype==='en2pic'?entry.emoji:''});
   picked.forEach((c,i)=>{
     const ent=i===ci?entry:wrongs.pop();
     // 樹上掛的牌：en2pic=emoji、en2cn=中文字牌、cn2en=英文字牌

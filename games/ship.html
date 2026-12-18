@@ -414,7 +414,7 @@
           📖 題目包含中文意思、挖空句子與圖片題。<br>
           🏁 每關擊沉 <b>2 艘</b>目標船才過關；失敗會扣命。<br>
           💥 困難模式中，敵方狙擊手約 10 秒後會現身反擊。<br>
-          🦑 海怪會在近岸出現，命中 3 發即可擊敗，並獲得隨機獎勵。<br>
+          🦑 海怪出現時本回合加 5 秒。命中 3 發擊敗牠，再加 5 秒並獲得一份隨機獎勵。<br>
           👑 第 4、8 關是魔王戰，擊敗最終魔王即可通關。
         </div>
       </details>
@@ -480,7 +480,7 @@
 <script src="../data/reading-examples.js"></script>
 <script src="../data/cloze-options.js"></script>
 <script src="cloze-bank.js"></script>
-<script src="round-review.js?v=question-voice"></script>
+<script src="round-review.js?v=picture-review"></script>
 <script>
 "use strict";
 
@@ -527,6 +527,7 @@ const ROUNDS_PER_LEVEL = 2;  // 每關需擊沉幾艘目標才過關
 const MAX_LEVEL = 8;         // 最高關卡
 const MONSTER_WINDUP = 1.2;  // 海怪不打掉時，襲擊前的預警秒數
 const MONSTER_HP = 3;        // 海怪命中 3 發即擊敗（給隨機大獎）
+const MONSTER_TIME = 5;      // 出現、擊敗各加一次（秒）
 const MONSTER_SPAWN = 45;    // 海怪平均多久出現一隻（秒）
 const AMMO_BY_MODE = { simple: 5, normal: 5, hard: 5 };
 const BASE_HIT_SCORE  = 200; // 擊沉目標的基礎分數
@@ -827,7 +828,7 @@ function newRound() {
   const cloze = sentencePool.length ? shipClozes.get(target.word) : null;
   if(cloze) target.clozePrompt = cloze.cloze.replace(/\{W\}/g, "＿＿＿");
   game.qType = wantPic ? "en2pic" : cloze ? "sentence" : (Math.random() < 0.5 ? "cn2en" : "en2cn");
-  RoundReview.begin({prompt:cloze?target.clozePrompt:(game.qType==="cn2en"?target.word.meaning:target.word.word),answer:target.word.word,meaning:target.word.meaning});
+  RoundReview.begin({prompt:cloze?target.clozePrompt:(game.qType==="cn2en"?target.word.meaning:target.word.word),answer:target.word.word,meaning:target.word.meaning,picture:wantPic?target.word.emoji:""});
 
   const otherWords = shuffle(cloze ? cloze.choices.slice() : wordPool.filter(w => w.word !== target.word.word));
   const ships = [];
@@ -1219,6 +1220,23 @@ function enemyCounterFire() {
   else afterGameTime(endRound, 1400);
 }
 
+// 倒數、靠岸與困難模式反擊都可能結束回合，讓加到的時間實際可用。
+function addMonsterTime(seconds) {
+  for (const ship of game.ships) {
+    if (!ship.alive || ship.sinking > 0) continue;
+    const distance = ship.z - SHORE_Z;
+    const arrival = distance / ship.speed;
+    const deadline = Math.min(game.timer, arrival) + seconds;
+    if (arrival < deadline) ship.speed = distance / deadline;
+  }
+  game.timer += seconds;
+  // 反擊依 roundTime - timer 啟動，加秒時若已瞄準，退回等待鎖定。
+  if (game.threatPhase === "aim") {
+    game.threatPhase = "idle";
+    game.threatT = 0;
+  }
+}
+
 // ── 海怪：近岸獎勵目標。不打掉它會襲擊你；命中 3 發換一次隨機大獎 ──
 function spawnMonster() {
   // 先在螢幕空間避開船身與字卡，再換回世界座標；空間不足就稍後重試。
@@ -1251,6 +1269,8 @@ function spawnMonster() {
     hp: MONSTER_HP, maxHp: MONSTER_HP, hitFlash: 0,
     dead: false, windup: false, windT: 0,
   };
+  addMonsterTime(MONSTER_TIME);
+  showToast(`🦑 海怪出現！+${MONSTER_TIME} 秒`, "#7fffd4");
   sfx.monster();
   return true;
 }
@@ -1310,20 +1330,21 @@ function hitMonster(m, fxX, fxY) {
   }
   updateHUD();
 }
-// 隨機大獎（5 選 1）：三連發砲彈 / 時間延長 / 加分 / 補命 / 補彈
+// 固定加秒，另抽一份大獎。抽中時間獎勵時兩者相加。
 function grantMonsterReward() {
   let kind = pick(["burst", "time", "score", "life", "ammo"]);
   if (kind === "life" && game.lives >= 3) kind = "score";
   let msg;
   switch (kind) {
     case "burst": game.burst += 3; msg = "🚀 三連發砲彈 ×3！"; break;
-    case "time":  game.timer += 8; msg = "⏱️ 時間 +8 秒！"; break;
+    case "time":  msg = "⏱️ 額外 +8 秒！"; break;
     case "life":  game.lives++;    msg = "❤️ 回復 1 命！"; break;
     case "ammo":  game.nextAmmoBonus += 2; game.ammo += 3; msg = "🎯 子彈補給 +3！"; break;
     default:      game.score += 1500; msg = "💯 海怪寶藏 +1500 分！";
   }
+  addMonsterTime(MONSTER_TIME + (kind === "time" ? 8 : 0));
   sfx.good();
-  showToast(`🏆 擊敗海怪獎勵：${msg}`, "#ffe082");
+  showToast(`🏆 擊敗海怪 +${MONSTER_TIME} 秒，${msg}`, "#ffe082");
 }
 
 /* ── 受擊方向小圓弧 + 困難反擊預警動畫 ── */
@@ -1534,7 +1555,7 @@ function spawnBossWave() {
   if (!targetWord) { gameOver(true); return false; }
   b.clue = targetWord;
   b.questionSpeechKey = {};
-  RoundReview.begin({prompt:game.qType==="en2pic"?targetWord.word:targetWord.meaning,answer:targetWord.word,meaning:targetWord.meaning});
+  RoundReview.begin({prompt:game.qType==="en2pic"?targetWord.word:targetWord.meaning,answer:targetWord.word,meaning:targetWord.meaning,picture:game.qType==="en2pic"?targetWord.emoji:""});
   const others = shuffle(bossWordPool.filter(w => w.word !== targetWord.word &&
     (game.qType !== "en2pic" || w.emoji !== targetWord.emoji)));
   const words = shuffle([targetWord, ...others.slice(0, compactShipView() ? 2 : 3)]);
@@ -2435,7 +2456,7 @@ function update(dt) {
     s.z -= s.speed * dt;
     if (s.z <= SHORE_Z) {
       s.alive = false;
-      if (s.isTarget) targetEscaped("🚢 目標船靠岸了！");
+      if (s.isTarget) { targetEscaped("🚢 目標船靠岸了！"); return; }
     }
   }
 

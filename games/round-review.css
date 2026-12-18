@@ -48,6 +48,8 @@
 #sg-review-modal .sg-review-details ul,#sg-review-modal .sg-finished-words{list-style:none;padding:0;margin:0}
 #sg-review-modal .sg-review-details li{display:grid;gap:4px;padding:9px 3px;border-bottom:1px solid #ffffff12;overflow-wrap:anywhere}
 #sg-review-modal .sg-review-details li span{font-size:13px;color:#cbd5e1;white-space:pre-wrap}
+#sg-review-modal .sg-word-chip .sg-review-picture,#sg-review-modal .sg-review-details li .sg-review-picture{grid-row:1 / span 2;grid-column:1;align-self:center;margin-right:5px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:clamp(30px,6vw,40px);line-height:1.2}
+#sg-review-modal .sg-review-picture ~ *{grid-column:2;min-width:0}
 #sg-review-modal .sg-finished-words li{padding:12px 15px;margin-top:8px;background:#ffffff0a;border-radius:10px;overflow-wrap:anywhere}
 #sg-review-modal .sg-mini-game{--sg-soft:#e9f3df;--sg-green:#167347;--sg-line:#d6e1cc;border-radius:18px;padding:20px;background:#fffaf1;color:#263d37}
 #sg-review-modal .sg-mini-game .sg-game-hint{color:#52614e}

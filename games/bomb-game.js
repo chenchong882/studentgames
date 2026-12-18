@@ -73,7 +73,7 @@ const CFG = {
   JOYSTICK_R:        58,
   BOMB_BTN_R:        54,
   GROUND_RATIO:      0.86, // keep the ground low so the plane has more room to fly
-  LIVES:             3,
+  LIVES:             { easy:5, hard:3 },
   WRONG_PENALTY_S:   5,    // seconds added on wrong hit
   MISSILE_SPD:       3.2,
   MISSILE_TURN:      0.045,
@@ -172,6 +172,17 @@ const WORD_EMOJI = {
 // ══════════════════════════════════════════
 //  LEVEL DATA
 // ══════════════════════════════════════════
+// 單開遊戲時示範關卡沒有課程中文，僅在圖片題回顧補上詞義。
+const DEMO_MEANINGS = {
+  blanket:'毯子', mirror:'鏡子', cousin:'表／堂兄弟姊妹', backpack:'背包', crayons:'蠟筆',
+  scissors:'剪刀', puzzle:'拼圖', mountain:'山', spaghetti:'義大利麵', cookie:'餅乾',
+  yogurt:'優格', sandwich:'三明治', lemonade:'檸檬水', hospital:'醫院', bakery:'麵包店',
+  'police station':'警察局', museum:'博物館', library:'圖書館', subway:'地鐵', rocket:'火箭',
+  flashlight:'手電筒', notebook:'筆記本', paintbrush:'畫筆', basket:'籃子', ticket:'票',
+  castle:'城堡', 'traffic light':'紅綠燈', umbrella:'雨傘', suitcase:'行李箱', thermometer:'溫度計',
+  toothbrush:'牙刷', calculator:'計算機', microscope:'顯微鏡', telescope:'望遠鏡', compass:'指南針',
+  calendar:'日曆', envelope:'信封', headphones:'耳機', microphone:'麥克風', skateboard:'滑板',
+};
 const DEFAULT_LEVELS = [
   { id:1, themeEN:'Picture Match 1', themeZH:'📷 圖片配對 1', skyTop:'#1565c0', skyBot:'#42a5f5', groundTop:'#66bb6a', words:['blanket','mirror','cousin','backpack','crayons'] },
   { id:2, themeEN:'Picture Match 2', themeZH:'📷 圖片配對 2', skyTop:'#4a148c', skyBot:'#ab47bc', groundTop:'#8bc34a', words:['scissors','puzzle','mountain','spaghetti','cookie'] },
@@ -1458,13 +1469,14 @@ function drawHUD(c, game) {
   // 右上角由真實 DOM 暫停按鈕接管；左側愛心在前、分數在後，同一排顯示。
   const infoX = SAFE_L + 14, infoY = 27;
   c.font='17px Arial'; c.textAlign='left'; c.fillStyle='#FFD700'; c.textBaseline='middle';
-  for (let i=0; i<CFG.LIVES; i++) {
+  const maxLives = CFG.LIVES[game.difficulty], heartStep = maxLives === 5 ? 15 : 24;
+  for (let i=0; i<maxLives; i++) {
     c.globalAlpha = i < game.lives ? 1.0 : 0.20;
-    c.fillText('❤', infoX+i*24, infoY);
+    c.fillText('❤', infoX+i*heartStep, infoY);
   }
   c.globalAlpha=1;
   c.font='bold 18px Arial';
-  c.fillText(`⭐ ${game.score}`, infoX+CFG.LIVES*24+8, infoY);
+  c.fillText(`⭐ ${game.score}`, infoX+maxLives*heartStep+8, infoY);
 
   // ── CENTER: Level label + theme（同一行：主題名排在 Level 右邊，不蓋住 Level 與進度格）──
   const lv = LEVELS[game.lvIdx];
@@ -1593,7 +1605,7 @@ let hudLayerKey='';
 if(document.fonts)document.fonts.ready.then(()=>{hudLayerKey='';bombCountSprites.clear();});
 function drawGameHUD(c,game){
   const dpr=GameRuntime.pixelRatio(),height=Math.max(110,50+SAFE_T);
-  const key=JSON.stringify([W,height,dpr,SAFE_L,SAFE_R,SAFE_T,game.score,game.lives,game.lvIdx,
+  const key=JSON.stringify([W,height,dpr,SAFE_L,SAFE_R,SAFE_T,game.difficulty,game.score,game.lives,game.lvIdx,
     game.clearGoal,game.solvedCount,game.bombsLeft,game.timer,game.targetWord,game.qType,
     chineseForWord(game.targetWord),LEVELS[game.lvIdx]?.themeZH]);
   if(key!==hudLayerKey){
@@ -1910,7 +1922,7 @@ class Game {
     this.mode  = 'simple';      // 三模式：simple | normal | hard（決定題型）
     this.qType = 'en2pic';      // 本題題型：en2pic | cn2en | en2cn | match
     this.lvIdx    = 0;
-    this.lives    = CFG.LIVES;
+    this.lives    = CFG.LIVES[this.difficulty];
     this.score    = 0;
     this.timer    = 0;
     this.bombsLeft = CFG.BOMBS_PER_LEVEL;
@@ -1961,7 +1973,7 @@ class Game {
     this.difficulty = mode === 'hard' ? 'hard' : 'easy';   // 簡單＝一般＝現行 easy 檔（無砲塔、答錯無懲罰）
     try { localStorage.setItem('bombMode3', mode); } catch (e) {}
     this.lvIdx     = 0;
-    this.lives     = CFG.LIVES;
+    this.lives     = CFG.LIVES[this.difficulty];
     this.score     = 0;
     this.timer     = 0;
     this.streak       = 0;
@@ -2108,7 +2120,9 @@ class Game {
     this.targetWord = this.questionLimit.draw(this.wordsLeft);
     if (!this.targetWord) { this._levelClear(); return; }
     this.qType = this._pickQType();
-    RoundReview.begin({prompt:this.qType==='cn2en'?chineseForWord(this.targetWord):this.targetWord,answer:this.targetWord,meaning:chineseForWord(this.targetWord)});
+    const picture = this.qType==='en2pic' ? emojiForWord(this.targetWord) : '';
+    const meaning = chineseForWord(this.targetWord) || (picture && !bombWordPool ? DEMO_MEANINGS[this.targetWord] : '');
+    RoundReview.begin({prompt:this.qType==='cn2en'?meaning:this.targetWord,answer:this.targetWord,meaning,picture});
     this.wrongAtt = 0;
     this.questionFrames = 0;
     this.qStartT = performance.now();   // 本題開始計時：答得越快速度分越高
@@ -2753,7 +2767,7 @@ const _speechOverlay = (() => {
     textNote:()=> '中英互選；缺少中文的單字改練聽音找英文。',
     hasPictures:hasPicBank, count:()=> (bombWordPool || DEFAULT_LEVELS.flatMap(l=>l.words)).length,
     getDifficulty:()=>menuMode, setDifficulty:m=>{menuMode=m;try{localStorage.setItem('bombMode3',m);}catch(e){}},
-    hints:{simple:'沒有防空砲，炸錯不立即扣愛心。',hard:'加入防空砲與定時追蹤飛彈。'}
+    hints:{simple:'5 條命，沒有防空砲，炸錯不立即扣愛心。',hard:'3 條命，加入防空砲與定時追蹤飛彈。'}
   });
   return function sync(){
     const showMenu=game.phase==='menu', showPause=game.phase==='paused';

@@ -453,7 +453,7 @@ body.battle-active #boss-banner > div > div { min-width:40px; }
 <script src="../data/reading-examples.js"></script>
 <script src="../data/cloze-options.js"></script>
 <script src="cloze-bank.js"></script>
-<script src="round-review.js?v=question-voice"></script>
+<script src="round-review.js?v=picture-review"></script>
 <script>
 const BASE_CONFIG = {
   durationSec: 150,
@@ -2184,7 +2184,7 @@ function loadQuestion(){
   questionSpeechKey = {};
   const reviewWord=currentQuestion.type!=='文法選擇題'&&wordPool.find(w=>w.word===currentQuestion.audio);
   RoundReview.begin(reviewWord
-    ?{prompt:currentQuestion.prompt,answer:reviewWord.word,meaning:reviewWord.chinese,kind:'word'}
+    ?{prompt:currentQuestion.prompt,answer:reviewWord.word,meaning:reviewWord.chinese,kind:'word',picture:currentQuestion.bigOpts?reviewWord.emoji:''}
     :{prompt:currentQuestion.prompt,answer:currentQuestion.opts[currentQuestion.ans],kind:'question'});
   const isGrammar = isPowerQuestion(currentQuestion);
   const qt = document.getElementById('quiz-type');

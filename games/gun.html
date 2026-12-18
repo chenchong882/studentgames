@@ -382,7 +382,7 @@
 <script src="../data/word-audio-manifest.js"></script>
 <script src="../data/word-audio-profiles.js"></script>
 <script src="word-audio.js?v=music-ducking"></script>
-<script src="round-review.js?v=question-voice"></script>
+<script src="round-review.js?v=picture-review"></script>
 <script>
 'use strict';
 /* ============ 工具 ============ */
@@ -1533,7 +1533,7 @@ function setQuestion(say=true){
   targetWord=questionLimit.draw(questionWords());
   if(!targetWord){finishDefense(true);return false;}
   questionSpeechKey = {};
-  RoundReview.begin({prompt:roundUsesPic?targetWord.word:targetWord.chinese,answer:targetWord.word,meaning:targetWord.chinese});
+  RoundReview.begin({prompt:roundUsesPic?targetWord.word:targetWord.chinese,answer:targetWord.word,meaning:targetWord.chinese,picture:roundUsesPic?targetWord.emoji:''});
   if(roundUsesPic)questionEl.textContent='🔊 題目：'+targetWord.word;
   else questionEl.textContent=roundKind==='listen'?'🔊 聽發音找英文':('🔊 題目：'+targetWord.chinese);
   questionEl.title='點擊重播 '+targetWord.word;questionEl.setAttribute('aria-label','重播英文單字 '+targetWord.word);

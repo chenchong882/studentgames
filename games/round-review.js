@@ -5,7 +5,7 @@
   const text=v=>String(v==null?'':v).trim();
   const html=v=>text(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const norm=v=>text(v).toLocaleLowerCase();
-  const styleURL=new URL('round-review.css',document.currentScript.src).href;
+  const styleURL=new URL('round-review.css?v=picture-review',document.currentScript.src).href;
   function ensureStyle(){
     if(document.getElementById('sg-review-style'))return;
     const link=document.createElement('link');link.id='sg-review-style';link.rel='stylesheet';link.href=styleURL;document.head.appendChild(link);
@@ -21,7 +21,8 @@
   function clean(item){
     item=item||{};
     const meaning=text(item.meaning||item.chinese),answer=text(item.answer||item.word);
-    return {prompt:text(item.prompt||item.question),answer,meaning,emoji:text(item.emoji)||pictureFor(answer),chosen:text(item.chosen),kind:item.kind||(meaning?'word':'question'),status:item.status||'correct'};
+    // picture 保留該題實際使用的圖，emoji 仍依原規則決定複習小遊戲的配對方式。
+    return {prompt:text(item.prompt||item.question),answer,meaning,picture:text(item.picture),emoji:text(item.emoji)||pictureFor(answer),chosen:text(item.chosen),kind:item.kind||(meaning?'word':'question'),status:item.status||'correct'};
   }
   function keyOf(rec){return rec.kind==='word'?'word:'+norm(rec.answer):'question:'+norm(rec.prompt)+'\u0000'+norm(rec.answer);}
   function summary(separateUnanswered){
@@ -32,7 +33,10 @@
       if(!grouped.has(key))grouped.set(key,{key,rec,missed:false,missCount:0,answered:false,lastAnswer:null});
       const item=grouped.get(key);
       if(rec.status==='correct'||rec.status==='wrong'){item.answered=true;item.lastAnswer=rec.status;}
-      if(rec.status!=='correct'&&(!separateUnanswered||rec.status==='wrong')){item.rec=rec;item.missed=true;item.missCount++;}
+      if(rec.status!=='correct'){
+        if(rec.picture)item.picture=rec.picture;
+        if(!separateUnanswered||rec.status==='wrong'){item.rec=rec;item.missed=true;item.missCount++;}
+      }
     });
     const items=[...grouped.values()],missed=items.filter(item=>item.missed),pending=separateUnanswered?items.filter(item=>!item.answered):[];
     const judged=items.length-pending.length,correct=judged-missed.length,ratio=judged?correct/judged:0;
@@ -55,7 +59,7 @@
     // 先打散同次數的字，再優先挑本局錯得最多的；每局最多 6 個不同英文單字。
     const words=shuffle(info.practice.filter(item=>item.rec.kind==='word'&&item.rec.answer&&item.rec.meaning))
       .sort((a,b)=>b.missCount-a.missCount).slice(0,6)
-      .map(item=>({key:item.key,word:item.rec.answer,meaning:item.rec.meaning,emoji:item.rec.emoji}));
+      .map(item=>({key:item.key,word:item.rec.answer,meaning:item.rec.meaning,emoji:item.rec.emoji,picture:item.picture}));
     if(!words.length)return [];
     // 單字只有 1 個時固定搬單字，避免翻兩張就完成；其餘隨機抽同一種玩法。
     const kind=words.length>1&&Math.random()<.5?'memory':'courier',mixed=shuffle(words),plan=[];
@@ -486,12 +490,18 @@
       missedDetails.appendChild(el('summary','',(options.separateUnanswered?'判讀錯誤與未完成':'本局錯字與錯題')+'（'+info.practice.length+'）'));
       const list=el('ul');
       info.practice.forEach(item=>{
-        const li=el('li'),rec=item.rec;li.appendChild(el('strong','',rec.answer));
+        const li=el('li'),rec=item.rec;
+        if(item.picture)li.appendChild(reviewPicture(item.picture));
+        li.appendChild(el('strong','',rec.answer));
         li.appendChild(el('span','',rec.kind==='word'?rec.meaning:rec.prompt));
         if(options.separateUnanswered){li.dataset.reviewKey=item.key;li.appendChild(el('small','sg-result-note',item.missed?(item.lastAnswer==='correct'?'曾答錯，後來已答對':'判讀錯誤'):'未完成，還沒確認會不會'));}
         list.appendChild(li);
       });
       missedDetails.appendChild(list);card.appendChild(missedDetails);
+    }
+    function reviewPicture(picture){
+      const image=el('span','sg-review-picture',picture);
+      image.setAttribute('aria-hidden','true');return image;
     }
     function overview(){
       stageHost.replaceChildren();stageActions.replaceChildren();
@@ -514,6 +524,7 @@
           chip.querySelector('small').textContent='✓ '+word.meaning;nextWord();
         });
         chip.className='sg-word-chip';chip.setAttribute('aria-pressed','false');
+        if(word.picture)chip.appendChild(reviewPicture(word.picture));
         const label=el('b','',word.word);label.lang='en';chip.append(label,el('small','',word.meaning));chips.appendChild(chip);
       });stageHost.appendChild(chips);
       const route=el('p','sg-review-route','這次抽到：'+(plan[0].kind==='memory'?'翻牌救怪獸':'搬單字回家'));stageHost.appendChild(route);

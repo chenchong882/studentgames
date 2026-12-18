@@ -726,7 +726,7 @@
     const q = deck[index], hit = lane === q.correctLane, selected = q.choices[lane];
     const revealedAnswer = q.picture ? q.answer : null;
     setQuestion(null);
-    const record = { answer: q.answer.word, meaning: q.answer.chinese, emoji: q.answer.emoji };
+    const record = { answer: q.answer.word, meaning: q.answer.chinese, emoji: q.answer.emoji, picture: q.picture ? q.answer.emoji : '' };
     if (hit) {
       RoundReview.correct(record);
       correct++;
