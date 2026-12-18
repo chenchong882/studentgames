@@ -50,7 +50,16 @@
 #sg-review-modal .sg-review-details li span{font-size:13px;color:#cbd5e1;white-space:pre-wrap}
 #sg-review-modal .sg-word-chip .sg-review-picture,#sg-review-modal .sg-review-details li .sg-review-picture{grid-row:1 / span 2;grid-column:1;align-self:center;margin-right:5px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:clamp(30px,6vw,40px);line-height:1.2}
 #sg-review-modal .sg-review-picture ~ *{grid-column:2;min-width:0}
-#sg-review-modal .sg-finished-words li{padding:12px 15px;margin-top:8px;background:#ffffff0a;border-radius:10px;overflow-wrap:anywhere}
+#sg-review-modal .sg-finished-words{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+#sg-review-modal .sg-listen-word{display:flex;width:100%;min-height:52px;align-items:center;gap:12px;padding:9px 13px;border:1px solid #506078;border-radius:12px;background:#22324c;color:#fff;text-align:left;box-shadow:none}
+#sg-review-modal .sg-listen-word .sg-review-picture{font-size:30px;line-height:1.2}
+#sg-review-modal .sg-finished-pair{flex:1;min-width:0;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;overflow-wrap:anywhere;line-height:1.4}
+#sg-review-modal .sg-finished-pair b{font-size:18px}
+#sg-review-modal .sg-finished-pair span{font-size:15px;color:#dbeafe}
+#sg-review-modal .sg-listen-word svg{color:#93c5fd}
+#sg-review-modal .sg-listen-word:active,#sg-review-modal .sg-listen-word.is-playing{background:#163e39;border-color:#86efac}
+#sg-review-modal .sg-listen-word.is-playing svg{color:#86efac}
+#sg-review-modal .sg-mini-game.is-complete .sg-feedback{background:#dcfce7;color:#14532d;box-shadow:inset 0 0 0 2px #22c55e;font-weight:700}
 #sg-review-modal .sg-mini-game{--sg-soft:#e9f3df;--sg-green:#167347;--sg-line:#d6e1cc;border-radius:18px;padding:20px;background:#fffaf1;color:#263d37}
 #sg-review-modal .sg-mini-game .sg-game-hint{color:#52614e}
 #sg-review-modal .sg-mini-game .sg-review-action{font-size:15px}
@@ -76,6 +85,17 @@
 #sg-review-modal .sg-completion-mark{width:64px;height:64px;display:grid;place-items:center;border-radius:50%;background:#bbf7d0;color:#166534;margin:0 auto 16px}
 #sg-review-modal .sg-completion-mark svg{width:34px;height:34px}
 #sg-review-modal .sg-completion-card .sg-review-details{text-align:left}
+#sg-review-modal .sg-results .sg-completion-mark{width:48px;height:48px;margin-bottom:10px}
+#sg-review-modal .sg-results .sg-review-rating{margin-bottom:12px}
+#sg-review-modal .sg-results .sg-game-hint{font-size:15px;opacity:1;color:#dbeafe;margin-bottom:10px}
+@media(prefers-reduced-motion:no-preference){
+  #sg-review-modal .sg-completion-card{animation:sg-results-in .24s ease-out both}
+  @keyframes sg-results-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+}
+@media(max-height:540px){
+  #sg-review-modal .sg-results{padding:14px 16px;max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px)}
+  #sg-review-modal .sg-results .sg-completion-mark{display:none}
+}
 #sg-review-modal .sg-pets{display:grid;grid-template-columns:repeat(var(--pet-count),minmax(0,1fr));gap:10px;padding:9px 5px 0;margin:15px 0 21px;border-radius:16px;background:var(--sg-soft)}
 #sg-review-modal .sg-pet-slot{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:112px;min-width:0;padding-top:9px}
 #sg-review-modal .sg-pet-platform{position:relative;width:75px;height:64px;display:grid;place-items:center}

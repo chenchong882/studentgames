@@ -5,7 +5,7 @@
   const text=v=>String(v==null?'':v).trim();
   const html=v=>text(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const norm=v=>text(v).toLocaleLowerCase();
-  const styleURL=new URL('round-review.css?v=picture-review',document.currentScript.src).href;
+  const styleURL=new URL('round-review.css?v=review-results',document.currentScript.src).href;
   function ensureStyle(){
     if(document.getElementById('sg-review-style'))return;
     const link=document.createElement('link');link.id='sg-review-style';link.rel='stylesheet';link.href=styleURL;document.head.appendChild(link);
@@ -72,7 +72,7 @@
   }
   function reviewSpeech(){
     return {
-      speak: word => WordAudio.play(word),
+      speak: (word,options) => WordAudio.play(word,options),
       dispose: () => WordAudio.stop()
     };
   }
@@ -84,6 +84,7 @@
     home:'m3 10 9-7 9 7M5 9v12h14V9M9 21v-8h6v8',
     box:'m3 7 9-4 9 4-9 4-9-4ZM3 7v10l9 4 9-4V7M12 11v10M7.5 5l9 4',
     check:'m5 12 4 4L19 6',
+    volume:'M11 4 5 9H2v6h3l6 5zM15 9a4 4 0 0 1 0 6M18 5a9 9 0 0 1 0 14',
     lock:'M6 10h12v11H6zM8 10V6a4 4 0 0 1 8 0v4',
     mountain:'m2 20 7-14 5 9 3-5 5 10H2Z',
     power:'M12 2v10M6 5a9 9 0 1 0 12 0'
@@ -427,9 +428,10 @@
     if(!host){modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-labelledby','sg-review-title');}
     let closed=false,game=null,completion=null,stageIndex=0,replayGuide=()=>{},earned=info.items.length>0&&!info.practice.length;
     const speech=reviewSpeech(),coach=spotlight(modal);
-    const passed=new Set();
+    const passed=new Set(),layouts=[];
+    let winTimer=null;
     function dispose(){
-      if(closed)return;closed=true;if(game)game.dispose();coach.dispose();speech.dispose();modal.remove();document.removeEventListener('visibilitychange',onVisibility);
+      if(closed)return;closed=true;clearTimeout(winTimer);if(game)game.dispose();coach.dispose();speech.dispose();modal.remove();document.removeEventListener('visibilitychange',onVisibility);
       document.removeEventListener('keydown',containFocus,true);document.removeEventListener('focusin',containFocus,true);
       if(disposeReview===dispose)disposeReview=null;
     }
@@ -461,8 +463,8 @@
         const buttons=[...modal.querySelectorAll('button:not(:disabled),summary')].filter(b=>b.getClientRects().length);
         if(!buttons.length)return;
         const first=buttons[0],last=buttons[buttons.length-1];
-        if(event.shiftKey&&(document.activeElement===first||!modal.contains(document.activeElement))){event.preventDefault();focus(last);}
-        else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();focus(first);}
+        if(event.shiftKey&&(document.activeElement===first||!buttons.includes(document.activeElement))){event.preventDefault();last.focus();}
+        else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
       }
     });
     const heading=el('h2','',title||'本局學習回顧');heading.id='sg-review-title';card.appendChild(heading);if(host)heading.hidden=true;
@@ -534,29 +536,57 @@
     function nextStage(){if(!passed.has(stageIndex))return;if(stageIndex+1<plan.length){stageIndex++;startStage();}else complete();}
     function startStage(){
       coach.clear();
-      const previous=passed.has(stageIndex)?game:null;
+      const previous=layouts[stageIndex];
+      guideTools.firstElementChild.disabled=false;
       if(completion){completion.remove();completion=null;}card.hidden=false;
       if(game)game.dispose();game=null;stageHost.replaceChildren();stageActions.replaceChildren();
       card.scrollTop=0;if(host&&host.parentElement)host.parentElement.scrollTop=0;
       const stage=plan[stageIndex];
       const progress=el('p','sg-review-progress','第 '+(stageIndex+1)+' / '+plan.length+' 批 · 這批 '+stage.words.length+' 個字');
       const board=el('div','sg-mini-game');stageHost.append(progress,board);
-      if(passed.has(stageIndex))stageActions.appendChild(button('結束重玩，繼續',nextStage,true));
+      if(earned)stageActions.appendChild(button('結束重玩，回到複習成果',complete,true));
+      else if(passed.has(stageIndex))stageActions.appendChild(button('結束重玩，繼續',nextStage,true));
       else stageActions.appendChild(el('p','sg-game-hint','完成這次選出的單字複習後，就能收下複習星、查看成績。'));
       const onWin=()=>{
-        if(closed)return;
+        if(closed||winTimer!==null)return;
         passed.add(stageIndex);
+        layouts[stageIndex]={deck:game.deck,houses:game.houses,packages:game.packages};
         if(options.separateUnanswered)missedDetails.querySelectorAll('[data-review-key]').forEach(li=>{if(stage.words.some(w=>w.key===li.dataset.reviewKey))li.querySelector('.sg-result-note').textContent='已補答成功';});
         stageActions.replaceChildren();
-        if(stageIndex+1<plan.length)showCompletion('這批複習完成！','已練完 '+stage.words.length+' 個單字，接著複習剩下的字。','確認，繼續下一批',nextStage,true);
-        else complete();
+        // 留下最後的翻牌／送達動畫和答對訊息。換畫面時讓尚未播完的發音繼續。
+        guideTools.firstElementChild.disabled=true;
+        board.classList.add('is-complete');
+        winTimer=setTimeout(()=>{
+          winTimer=null;
+          if(closed)return;
+          if(stageIndex+1<plan.length)showCompletion('這批複習完成！','已練完 '+stage.words.length+' 個單字，接著複習剩下的字。','確認，繼續下一批',nextStage,{replay:startStage});
+          else complete();
+        },1500);
       };
       speech.speak(stage.words[0].word);
       game=stage.kind==='memory'?memoryGame(board,stage.words,onWin,previous,speech.speak,coach):courierGame(board,stage.words,info.items.filter(item=>item.rec.kind==='word').map(item=>item.rec),onWin,previous,speech.speak,coach);
       replayGuide=()=>{if(game&&game.guide)game.guide();};
     }
-    function showCompletion(title,note,label,confirm,replay){
+    function finishedWords(words){
+      const list=el('ul','sg-finished-words');
+      words.forEach(word=>{
+        const row=el('li'),listen=button('',()=>speech.speak(word.word,{
+          onActive:active=>listen.classList.toggle('is-playing',active)
+        }));
+        listen.className='sg-listen-word';
+        listen.setAttribute('aria-label','重聽 '+word.word+'，'+word.meaning);
+        const picture=word.picture||word.emoji;
+        if(picture)listen.appendChild(reviewPicture(picture));
+        const pair=el('span','sg-finished-pair'),english=el('b','',word.word);
+        english.lang='en';pair.append(english,el('span','',word.meaning));
+        listen.appendChild(pair);listen.insertAdjacentHTML('beforeend',icon('volume'));
+        row.appendChild(listen);list.appendChild(row);
+      });
+      return list;
+    }
+    function showCompletion(title,note,label,confirm,{replay,words}={}){
       coach.clear();
+      if(game){game.dispose();game=null;}
       if(completion)completion.remove();
       completion=el('div','sg-completion-layer');
       const panel=el('section','sg-completion-card');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','sg-completion-title');panel.setAttribute('aria-describedby','sg-completion-note');
@@ -564,16 +594,25 @@
       const titleNode=el('h3','',title);titleNode.id='sg-completion-title';
       const noteNode=el('p','sg-game-hint',note);noteNode.id='sg-completion-note';
       const actions=el('div','sg-stage-actions'),done=button(label,confirm);
-      actions.appendChild(done);if(replay)actions.appendChild(button('重新洗牌，再玩一次（選玩）',startStage,true));
+      actions.appendChild(done);
+      if(replay)actions.appendChild(button(words?'再複習一次':'重新洗牌，再玩這一批',replay,true));
       panel.append(mark,titleNode,noteNode,rating.cloneNode(true));
+      if(words){
+        panel.classList.add('sg-results');
+        panel.append(el('p','sg-game-hint','點一下單字，就能再聽一次發音。'),finishedWords(words));
+      }
       if(!plan.length&&info.practice.length)panel.appendChild(missedDetails.cloneNode(true));
       panel.appendChild(actions);completion.appendChild(panel);modal.appendChild(completion);
-      card.hidden=true;focus(done);
+      card.hidden=true;
+      // 焦點先落在標題，避免最後一題的連續按鍵直接確認離開。
+      if(words||replay){titleNode.tabIndex=-1;focus(titleNode);}else focus(done);
     }
     function complete(){
       if(plan.some((stage,i)=>!passed.has(i)))return;
       earned=true;updateRating();
-      showCompletion('複習完成！','這次的 '+selected.length+' 個單字都練過了，獲得一顆複習完成星！',options.completeLabel||'確認，收下完成星',finish,true);
+      showCompletion('複習完成！','你成功複習了 '+selected.length+' 個單字，獲得一顆複習星！',options.completeLabel||'查看遊戲成績',finish,{
+        words:selected,replay:()=>{stageIndex=0;startStage();}
+      });
     }
     if(host)host.replaceChildren(modal);else document.body.appendChild(modal);
     overview();
