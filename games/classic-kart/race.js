@@ -38,7 +38,7 @@
   let playerFinishedAt = null, finishDeadline = null;
   const difficultyNames = { normal: '普通', hard: '困難' };
   const courseChoice = el('course-choice');
-  for (const course of tracks) courseChoice.add(new Option(course.name, course.id));
+  for (const course of tracks) courseChoice.add(new Option(course.level ? course.level + "・" + course.name : course.name, course.id));
   let courseBag = [], lastCourse = null;
   let matchElapsed = 0, arrivalTimes = [], joined = 0;
   const matchConfirmationTime = 1.35;
@@ -50,7 +50,7 @@
       lastCourse = specified;
       return specified;
     }
-    if (!courseBag.length) courseBag = tracks.slice();
+    if (!courseBag.length) courseBag = tracks.filter(course => !course.level);
     const candidates = courseBag.filter(course => course !== lastCourse);
     const options = candidates.length ? candidates : courseBag;
     lastCourse = options[Math.floor(Math.random() * options.length)];
@@ -621,7 +621,7 @@
       return;
     questionMode = pictureMode.checked && !pictureMode.disabled ? pictureMode.value : 'text';
     const nextCourse = replayCourse || drawCourse();
-    raceMusic = drawRaceMusic(nextCourse.id);
+    raceMusic = drawRaceMusic(nextCourse.theme || nextCourse.id);
     unlock();
     playMusic(raceMusic);
     if (questionMode === 'listen-picture') listening.unlock();

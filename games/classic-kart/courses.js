@@ -252,12 +252,34 @@
   ], [[1,.24],[3,.54],[9,.35],[13,.39]],
   {cape:{bend:11,at:.57}, lagoon:{leg:6,at:.43}});
 
+  // Alternating city blocks demand quick steering reversals between quiz straights.
+  const weave = roundedCircuit([
+    [0,0,0], [0,-250,44], [96,-250,33], [96,-344,34],
+    [196,-344,32], [196,-437,35], [466,-437,42], [466,-338,32],
+    [335,-338,34], [335,-248,31], [515,-248,36], [515,45,43],
+    [410,45,32], [410,145,34], [308,145,33], [308,235,35],
+    [0,235,50]
+  ], [[0,.51],[5,.49],[10,.51],[15,.48]],
+  {station:{leg:5,at:.84}, plaza:{bend:11,at:.5}});
+
+  // Three close switchbacks. Keep gates on the long approaches, clear of each apex.
+  const switchbacks = roundedCircuit([
+    [0,0,0], [0,-325,36], [64,-325,36], [64,-72,31],
+    [119,-72,31], [119,-385,35], [180,-385,35], [180,-164,32],
+    [240,-164,32], [240,-310,38], [410,-310,44], [410,165,38],
+    [345,165,38], [345,-45,32], [282,-45,32], [282,232,43],
+    [0,232,47]
+  ], [[0,.5],[4,.47],[10,.54],[15,.44]],
+  {arch:{leg:10,at:.23}, canyonEntry:{bend:1,at:.55}});
+
   const tracks = [
     createTrack('sunport','晴港市街','Sunport Circuit',sunport),
     createTrack('dunes','赤砂峽谷','Saffron Dunes',dunes),
     createTrack('metro','霓虹夜城','Neon City',metro),
     createTrack('giant','巨人玩具屋',"Giant's Playroom",giant),
-    createTrack('beach','珊瑚海灘','Coral Beach',beach)
+    createTrack('beach','珊瑚海灘','Coral Beach',beach),
+    {...createTrack('weave','霓虹連環彎','Neon Slalom',weave),theme:'metro',level:'進階'},
+    {...createTrack('switchbacks','赤砂髮夾彎','Desert Switchbacks',switchbacks),theme:'dunes',level:'高手'}
   ];
   window.ClassicCourses = {tracks};
 })();

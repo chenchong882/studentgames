@@ -2,11 +2,14 @@
 (() => {
   'use strict';
   const {tracks} = window.ClassicCourses;
+  const pavement = new Image();
+  pavement.src = './classic-kart/asphalt.jpg';
   function build(scene, track=tracks[0]) {
+    const themeId = track.theme || track.id;
     const {length,gates,halfWidth,sample,project,gridLanes} = track;
     const T = window.THREE;
     const city = new T.Group();
-    const theme = window.ClassicLandscapes.themeFor(track.id), sunport = track.id === 'sunport';
+    const theme = window.ClassicLandscapes.themeFor(themeId), sunport = track.id === 'sunport';
     city.name = track.english;
     scene.add(city);
     let seed = theme.seed;
@@ -22,7 +25,7 @@
       result.anisotropy = 4;
       return result;
     }
-    const night=track.id==='metro', sky=canvas(night?1024:4,512), skyCtx=sky.getContext('2d');
+    const night=themeId==='metro', sky=canvas(night?1024:4,512), skyCtx=sky.getContext('2d');
     const skyGradient = skyCtx.createLinearGradient(0,0,0,512);
     theme.sky.forEach((c,i)=>skyGradient.addColorStop([0,.35,.66,1][i],c));
     skyCtx.fillStyle=skyGradient; skyCtx.fillRect(0,0,sky.width,512);
@@ -73,13 +76,29 @@
     }
     const warningSites=track.warnings.map(q=>({...q,r:6}));
     const nearWarning=p=>warningSites.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<q.r);
-    const roadTex=canvas(192,192), roadCtx=roadTex.getContext('2d');
+    const roadTex=canvas(768,768), roadCtx=roadTex.getContext('2d');
+    roadCtx.scale(4,4);
     roadCtx.fillStyle=theme.asphalt; roadCtx.fillRect(0,0,192,192);
     for (let i=0;i<10500;i++) {
       roadCtx.fillStyle=rand()<.47?'rgba(41,59,75,.073)':'rgba(236,238,229,.066)';
       roadCtx.fillRect(rand()*192,rand()*192,range(.6,2),range(.5,1.6));
     }
     const asphalt=texture(roadTex); asphalt.wrapS=asphalt.wrapT=T.RepeatWrapping;
+    // Blend over the procedural fallback so each environment retains its palette.
+    function applyPavement() {
+      roadCtx.setTransform(1,0,0,1,0,0);
+      roadCtx.fillStyle=theme.asphalt;
+      roadCtx.fillRect(0,0,768,768);
+      roadCtx.globalCompositeOperation='overlay';
+      roadCtx.globalAlpha=.78;
+      roadCtx.drawImage(pavement,0,0,768,768);
+      asphalt.needsUpdate=true;
+    }
+    if(pavement.naturalWidth && pavement.complete) applyPavement();
+    else if(!pavement.complete){
+      pavement.addEventListener('load',applyPavement,{once:true});
+      asphalt.addEventListener('dispose',()=>pavement.removeEventListener('load',applyPavement));
+    }
     function ribbon(left,right,y,material,step=3.2,start=0,end=length) {
       const n=Math.ceil((end-start)/step),positions=[],uv=[],indices=[];
       for(let i=0;i<=n;i++){
@@ -139,7 +158,7 @@
         box((a.x+b.x)/2,.14,(a.z+b.z)/2,.64,.29,Math.hypot(dx,dz)+.04,ink,Math.atan2(dx,dz));
         box((a.x+b.x)/2,.76,(a.z+b.z)/2,.34,.27,Math.hypot(dx,dz)+.05,theme.rail,Math.atan2(dx,dz));
         box(a.x,.52,a.z,.31,.97,.34,theme.post);
-        if(track.id==='metro' && Math.floor(s/4.4)%2===0)
+        if(themeId==='metro' && Math.floor(s/4.4)%2===0)
           put(boxGeo,unlit,'#ffe6a1',a.x,.98,a.z,.22,.12,.27);
       }
     }
@@ -344,7 +363,7 @@
       radial(p.x,.25,p.z,.43,.5,'#778c88');radial(p.x,2.9,p.z,.13,5.45,'#527b7d');
       tube(p.x,5.42,p.z,arm.x,5.87,arm.z,.095,'#4b777b');
       radial(arm.x,5.73,arm.z,.35,.22,'#4c6d71');
-      put(cloudBall,track.id==='metro'?unlit:plain,'#fff1b5',arm.x,5.49,arm.z,.28,.3,.28);
+      put(cloudBall,themeId==='metro'?unlit:plain,'#fff1b5',arm.x,5.49,arm.z,.28,.3,.28);
       if(side>0){
         const f=roadside(s,side,halfWidth+2.84);
         put(plate,plain,flagColors[Math.floor(s/32)%4],f.x,4.14,f.z,1.05,1.6,1,Math.atan2(-p.tx,-p.tz));

@@ -61,7 +61,7 @@
     if(track.id==='giant'||track.id==='beach'){
       window.ClassicExtraWorlds.decorate(track,context);return;
     }
-    if(track.id==='dunes'){
+    if((track.theme || track.id)==='dunes'){
       // Broad sediment shelves with receding, irregular crowns and a pale cap of hard limestone.
       const chip=new T.DodecahedronGeometry(1);
       function rockProfile(variant){
