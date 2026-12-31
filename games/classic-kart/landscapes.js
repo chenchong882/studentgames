@@ -2,6 +2,16 @@
 (() => {
   'use strict';
   const themes = {
+    forest: {
+      seed:9043,sky:['#3089ae','#9cdad5','#fff0c3','#acd4a3'],fog:0xc1ddbf,fogNear:75,fogFar:345,
+      skyLight:0xfff9e3,groundLight:0x99baa4,ambient:1.55,sun:0xffebbd,sunlight:2,
+      asphalt:'#586668',pavers:0x819456,ground:['#488469','#51795a','#709252'],bend:'#ff6935',kerb:'#ffb735',rail:'#895036',post:'#603c2d'
+    },
+    subway: {
+      seed:971,sky:['#112037','#17253c','#243047','#203454'],fog:0x25334c,fogNear:50,fogFar:235,
+      skyLight:0xe0faff,groundLight:0x94a4d8,ambient:1.9,sun:0xc1e6ff,sunlight:.95,
+      asphalt:'#495366',pavers:0x9dbaca,ground:['#253247','#223242','#213247'],bend:'#ff614f',kerb:'#33edda',rail:'#55baba',post:'#2a4d6b'
+    },
     sunport: {
       seed:7331, sky:['#4099e7','#86d4f5','#d3f0f3','#deefdf'], fog:0xc7e8ec, fogNear:155, fogFar:515,
       skyLight:0xfffaf1,groundLight:0xabb8c7,ambient:1.66,sun:0xfff1d3,sunlight:2.05,

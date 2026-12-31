@@ -453,6 +453,8 @@
     Object.assign(previousPose, { x: car.x, z: car.z, yaw: car.yaw });
     Object.assign(renderCar, car);
     renderCar.cameraState = null;
+    renderCar.altitude = track.height ? track.height(track.project(car.x,car.z).s) : 0;
+    renderCar.slopeX = renderCar.slopeZ = 0;
     ClassicKartArt.reset(model);
   }
 
@@ -621,7 +623,7 @@
       return;
     questionMode = pictureMode.checked && !pictureMode.disabled ? pictureMode.value : 'text';
     const nextCourse = replayCourse || drawCourse();
-    raceMusic = drawRaceMusic(nextCourse.theme || nextCourse.id);
+    raceMusic = drawRaceMusic(nextCourse.id === 'subway' ? 'metro' : nextCourse.theme || nextCourse.id);
     unlock();
     playMusic(raceMusic);
     if (questionMode === 'listen-picture') listening.unlock();
@@ -757,6 +759,7 @@
 
   function solve(dt, wallTime) {
     const previous = projection, from = progress;
+    drive.slopeForce(track,previous,car);
     const watching = phase === 'finishing';
     if (finishDeadline !== null) dt = Math.min(dt, finishDeadline - elapsed);
     Object.assign(previousPose, { x: car.x, z: car.z, yaw: car.yaw });
@@ -1462,6 +1465,18 @@
     target.yaw = previous.yaw + wrapAngle(car.yaw - previous.yaw) * fraction;
   }
 
+  function seatOnRoad(root, pose, hint) {
+    root.rotation.set(0,-pose.yaw,0,'YXZ');
+    if (!track.height) { pose.altitude=pose.slopeX=pose.slopeZ=0; return; }
+    const p=track.project(pose.x,pose.z,hint);
+    pose.altitude=track.height(p.s);
+    const grade=track.grade(p);
+    pose.slopeX=grade*p.tx;
+    pose.slopeZ=grade*p.tz;
+    root.rotation.x=Math.atan(pose.slopeX*Math.sin(pose.yaw)-pose.slopeZ*Math.cos(pose.yaw));
+    root.rotation.z=Math.atan(pose.slopeX*Math.cos(pose.yaw)+pose.slopeZ*Math.sin(pose.yaw));
+  }
+
   function frame(now) {
     requestAnimationFrame(frame);
     const raw = last ? (now - last) / 1000 : 0, dt = clamp(raw, 0, .18);
@@ -1518,6 +1533,7 @@
     if (phase === 'grid') {
       introCamera();
       ClassicKartArt.update(model, car, 0);
+      model.root.rotation.set(0,-car.yaw,0);
     }
     else {
       const rig = renderCar.cameraState;
@@ -1526,11 +1542,13 @@
       renderCar.cameraState = rig;
       const recoveryOpacity = recoveryTime > 0 && !reducedMotion.matches
         ? 1 - .58 * Math.sin(recoveryTime * 2 * Math.PI) ** 2 : 1;
+      seatOnRoad(model.root, renderCar, projection.s);
       ClassicKartArt.update(model, renderCar, moving ? dt : 0, recoveryOpacity);
       for (const rival of rivals) {
         const view = rivalViews.get(rival.id);
         if (!view || !view.model.root.visible) continue;
         interpolatePose(view.pose, rival.car, rival.previousPose, f);
+        seatOnRoad(view.model.root, view.pose, rival.projection.s);
         ClassicKartArt.updateRival(view.model, view.pose, moving ? dt : 0);
       }
       const gridView = 1 - clamp(elapsed / cfg.gridViewSeconds, 0, 1);

@@ -5,6 +5,7 @@
   const pavement = new Image();
   pavement.src = './classic-kart/asphalt.jpg';
   function build(scene, track=tracks[0]) {
+    const elevation=track.height || (()=>0);
     const themeId = track.theme || track.id;
     const {length,gates,halfWidth,sample,project,gridLanes} = track;
     const T = window.THREE;
@@ -100,11 +101,12 @@
       asphalt.addEventListener('dispose',()=>pavement.removeEventListener('load',applyPavement));
     }
     function ribbon(left,right,y,material,step=3.2,start=0,end=length) {
-      const n=Math.ceil((end-start)/step),positions=[],uv=[],indices=[];
+      const n=Math.ceil((end-start)/(track.height ? 1.8 : step)),positions=[],uv=[],indices=[];
       for(let i=0;i<=n;i++){
         const s=start+(end-start)*i/n;
         const a=along(s,left),b=along(s,right);
-        positions.push(a.x,y,a.z,b.x,y,b.z);
+        const h=y+elevation(s);
+        positions.push(a.x,h,a.z,b.x,h,b.z);
         uv.push(left/8,s/8,right/8,s/8);
         if(i<n){const k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2);}
       }
@@ -142,8 +144,16 @@
     for(let i=0;i<450;i++){gc.fillStyle=rand()<.5?theme.ground[1]:theme.ground[2];gc.fillRect(rand()*96,rand()*96,range(.7,2.1),1);}
     const grassMap=texture(grass);grassMap.wrapS=grassMap.wrapT=T.RepeatWrapping;grassMap.repeat.set(240,240);
     const meadow=new T.Mesh(new T.PlaneGeometry(2400,2400),flatMaterial(0xffffff,grassMap));
-    meadow.rotation.x=-Math.PI/2;meadow.position.set(200,track.id==='beach'?-5:-.15,-45);city.add(meadow);
-    for(let s=0;s<length;s+=12){
+    meadow.rotation.x=-Math.PI/2;meadow.position.set(200,track.id==='subway'?-85:track.id==='beach'?-5:-.15,-45);city.add(meadow);
+    if(track.height){
+      for(const lane of [-halfWidth/3,halfWidth/3]){
+        const dash=canvas(8,64),ctx=dash.getContext('2d');
+        ctx.fillStyle='#fff6df';ctx.fillRect(0,0,8,24);
+        const map=texture(dash);map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.y=8/12;
+        const paint=flatMaterial(0xffffff,map);paint.alphaTest=.45;
+        ribbon(lane-.08,lane+.08,.018,paint);
+      }
+    } else for(let s=0;s<length;s+=12){
       const p=sample(s),yaw=Math.atan2(p.tx,p.tz);
       for(const lane of [-halfWidth/3,halfWidth/3]){
         const a=along(s,lane);box(a.x,.014,a.z,.16,.012,4.5,'#f1eee0',yaw);
@@ -155,9 +165,12 @@
         const dx=b.x-a.x,dz=b.z-a.z,turn=sample(s+9),start=sample(s-8);
         const bend=Math.abs(start.tx*turn.tz-start.tz*turn.tx)>.08;
         const ink=(Math.floor(s/4.4)%2)?'#fff0d8':bend?theme.bend:theme.kerb;
-        box((a.x+b.x)/2,.14,(a.z+b.z)/2,.64,.29,Math.hypot(dx,dz)+.04,ink,Math.atan2(dx,dz));
-        box((a.x+b.x)/2,.76,(a.z+b.z)/2,.34,.27,Math.hypot(dx,dz)+.05,theme.rail,Math.atan2(dx,dz));
-        box(a.x,.52,a.z,.31,.97,.34,theme.post);
+        const y=elevation(s),dy=elevation(end)-y,span=Math.hypot(dx,dz);
+        const rail=(h,w,t,color)=>put(boxGeo,plain,color,(a.x+b.x)/2,y+dy/2+h,(a.z+b.z)/2,
+          w,t,Math.hypot(span,dy)+.05,Math.atan2(dx,dz),-Math.atan2(dy,span));
+        rail(.14,.64,.29,ink);
+        rail(.76,.34,.27,theme.rail);
+        box(a.x,y+.52,a.z,.31,.97,.34,theme.post);
         if(themeId==='metro' && Math.floor(s/4.4)%2===0)
           put(boxGeo,unlit,'#ffe6a1',a.x,.98,a.z,.22,.12,.27);
       }
@@ -514,9 +527,9 @@
     });
     for(const q of warningSites){
       const yaw=Math.atan2(-q.tx,-q.tz);
-      box(q.x,1.3,q.z,.26,2.6,.26,'#726955');
-      box(q.x,3.65,q.z,5.8,3.35,.15,'#334550',yaw);
-      put(plate,warningFace[q.direction],'#fff',q.x-q.tx*.09,3.65,q.z-q.tz*.09,5.8,3.35,1,yaw);
+      box(q.x,elevation(q.s)+1.3,q.z,.26,2.6,.26,'#726955');
+      box(q.x,elevation(q.s)+3.65,q.z,5.8,3.35,.15,'#334550',yaw);
+      put(plate,warningFace[q.direction],'#fff',q.x-q.tx*.09,elevation(q.s)+3.65,q.z-q.tz*.09,5.8,3.35,1,yaw);
     }
     const chevron=arrowFaces(128,88,c=>{
       c.fillStyle='#324e56';c.fillRect(0,0,128,88);c.fillStyle='#ffce66';c.fillRect(4,4,120,80);
@@ -528,8 +541,8 @@
       // Positive signed turning is to the right. Boards sit beyond the outside barrier.
       const side=bend>0?-1:1,q=roadside(s,side,halfWidth+2.7),toward=sample(s-13);
       const yaw=Math.atan2(toward.x-q.x,toward.z-q.z);
-      box(q.x,1.5,q.z,.16,2.7,.16,'#837c67');
-      put(plate,chevron[Math.sign(bend)],'#ffffff',q.x,2.65,q.z,2.8,1.7,1,yaw);
+      box(q.x,elevation(s)+1.5,q.z,.16,2.7,.16,'#837c67');
+      put(plate,chevron[Math.sign(bend)],'#ffffff',q.x,elevation(s)+2.65,q.z,2.8,1.7,1,yaw);
     }
     function bunting(s){
       const a=roadside(s,-1,15.8),b=roadside(s,1,15.8);
@@ -571,7 +584,10 @@
       if(nearWarning(p))continue;
       planter(p.x,p.z,Math.atan2(p.tz,p.tx)*-1);
     }
-    if(!sunport)window.ClassicLandscapes.decorate(track,{
+    if(track.height) window.ClassicHills.decorate(track,{
+      T,city,plain,unlit,put,box,boxGeo,cone,ball,plate,panelTexture,along,range,rand,ribbon
+    });
+    else if(!sunport)window.ClassicLandscapes.decorate(track,{
       T,city,plain,unlit,put,box,boxGeo,tube,radial,ball,cloudBall,cone,cylinder,plate,shadow,
       roof:hipRoof,roofMat,panelTexture,along,roadside,range,rand,pier,ribbon,warningSites
     });

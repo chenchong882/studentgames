@@ -62,8 +62,9 @@
     const plane = new T.PlaneGeometry(track.halfWidth * 2 / 3 - .24, 2.5);
     for (const distance of track.gates) {
       const { x, z, tx, tz } = track.sample(distance), yaw = Math.atan2(tx, -tz);
+      const base=track.height ? track.height(distance) : 0;
       function addBox(material, right, up, along, w, h, d) {
-        mover.position.set(x - tz * right + tx * along, up, z + tx * right + tz * along);
+        mover.position.set(x - tz * right + tx * along, base + up, z + tx * right + tz * along);
         mover.rotation.set(0, -yaw, 0);
         mover.scale.set(w, h, d);
         mover.updateMatrix();
@@ -95,7 +96,7 @@
         tex.colorSpace = T.SRGBColorSpace;
         tex.anisotropy = 2;
         const panel = new T.Mesh(plane, new T.MeshBasicMaterial({ map: tex }));
-        panel.position.set(x - tz * lateral - tx * .265, 5.85, z + tx * lateral - tz * .265);
+        panel.position.set(x - tz * lateral - tx * .265, base + 5.85, z + tx * lateral - tz * .265);
         panel.rotation.y = -yaw;
         scene.add(panel);
         panels.push({ c: canvas.getContext('2d'), tex });

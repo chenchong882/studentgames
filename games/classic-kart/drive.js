@@ -343,7 +343,7 @@
     // scrub above accounts for sliding friction, so a deep drift isn't charged twice.
     const tireWork = speed > .1 ? (tireLong * forward + cornerForce * lateral) / speed : 0;
     const returned = speed > .1 ? -Math.min(0, tireWork) * (1 - cfg.tireDragFraction * car.grip) / speed : 0;
-    const longitudinal = thrust + tireLong;
+    const longitudinal = thrust + tireLong - (car.gravity || 0);
     // Only force across the current velocity bends the path. Let that grip build back
     // through the slide while keeping acceleration and braking along the travel direction.
     const pathYawRate = speed > cfg.lowSpeedCrossover ? (cornerForce * forward - longitudinal * lateral) / (speed * speed) : 0;
@@ -407,10 +407,14 @@
     view.position.z += car.z - state.previousZ;
     state.previousX = car.x;
     state.previousZ = car.z;
-    state.target.set(car.x - dx * distance, height, car.z - dz * distance);
+    const altitude=car.altitude || 0;
+    const slope=(car.slopeX || 0)*dx+(car.slopeZ || 0)*dz;
+    view.position.y += altitude - (state.altitude ?? altitude);
+    state.altitude=altitude;
+    state.target.set(car.x - dx * distance, height + altitude - slope*distance, car.z - dz * distance);
     view.position.lerp(state.target, mix(cfg.positionResponse));
     const ahead = cfg.lookAhead + (far ? cfg.farLookAhead : 0);
-    state.target.set(car.x + dx * ahead, cfg.aimHeight, car.z + dz * ahead);
+    state.target.set(car.x + dx * ahead, cfg.aimHeight + altitude + slope*ahead, car.z + dz * ahead);
     state.look.lookAt(view.position, state.target, view.up);
     state.orientation.setFromRotationMatrix(state.look);
     view.quaternion.slerp(state.orientation, mix(cfg.aimResponse));
@@ -420,5 +424,8 @@
       view.updateProjectionMatrix();
     }
   }
-  window.ClassicDrive = {config, sliders, speedLimitFor, step, create, reset, recoveryPose, constrainToRoad, constrainToTrack, resolveWallContact, camera, awardQuizNitro, useNitro, miniCharge, useMini, launch, penalize};
+  function slopeForce(track,p,car) {
+    car.gravity=track.grade ? 9.81*track.grade(p)*(p.tx*Math.sin(car.yaw)-p.tz*Math.cos(car.yaw))*Math.min(1,car.speed/3) : 0;
+  }
+  window.ClassicDrive = {slopeForce,config, sliders, speedLimitFor, step, create, reset, recoveryPose, constrainToRoad, constrainToTrack, resolveWallContact, camera, awardQuizNitro, useNitro, miniCharge, useMini, launch, penalize};
 })();

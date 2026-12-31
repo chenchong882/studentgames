@@ -272,6 +272,42 @@
   ], [[0,.5],[4,.47],[10,.54],[15,.44]],
   {arch:{leg:10,at:.23}, canyonEntry:{bend:1,at:.55}});
 
+  // Elevation keys sit at the timing line and quiz gates. Flat approaches
+  // give drivers a clear sight line and keep the full gate markings level.
+  function mountain(id,name,english,vertices,stations,heights) {
+    const road=createTrack(id,name,english,roundedCircuit(vertices,stations,{}));
+    const keys=[0,...road.gates,road.length];
+    function height(s) {
+      s=(s%road.length+road.length)%road.length;
+      let i=0;
+      while(s>keys[i+1]) i++;
+      const t=Math.max(0,Math.min(1,(s-keys[i]-42)/(keys[i+1]-110)));
+      return heights[i]+(heights[i+1]-heights[i])*(.5-.5*Math.cos(Math.PI*t));
+    }
+    function grade(p) {
+      // Inner wheels travel less distance than the centre line in a hairpin.
+      const a=road.sample(p.s-1), b=road.sample(p.s+1);
+      const span=Math.hypot(b.x-a.x-(b.tz-a.tz)*p.lateral,b.z-a.z+(b.tx-a.tx)*p.lateral);
+      return (height(p.s+1)-height(p.s-1))/Math.max(1,span);
+    }
+    return {...road,level:'極限',height,grade};
+  }
+  const forest=mountain('forest','雲杉山脊','Spruce Summit',[
+    [0,0,0],[0,-315,32],[62,-315,29],[62,-145,28],[120,-145,28],
+    [120,-390,34],[373,-390,30],[373,-325,28],[222,-325,27],
+    [222,-262,28],[446,-262,33],[446,62,31],[382,62,28],
+    [382,-98,27],[317,-98,28],[317,158,30],[241,158,27],
+    [241,65,28],[170,65,28],[170,245,32],[0,245,36]
+  ],[[0,.57],[5,.5],[10,.53],[19,.49]],[0,14,76,6,40,0]);
+  const subway=mountain('subway','深層轉乘站','Midnight Express',[
+    [0,0,0],[0,-266,30],[-80,-266,28],[-80,-351,27],
+    [12,-351,26],[12,-432,29],[292,-432,30],[292,-368,26],
+    [113,-368,26],[113,-303,27],[369,-303,29],[369,-225,26],
+    [290,-225,26],[290,-152,27],[456,-152,29],[456,172,28],
+    [394,172,26],[394,18,26],[330,18,27],[330,253,31],
+    [95,253,29],[95,157,27],[0,157,29]
+  ],[[0,.6],[5,.5],[14,.48],[19,.47]],[0,-12,-69,-4,-53,0]);
+
   const tracks = [
     createTrack('sunport','晴港市街','Sunport Circuit',sunport),
     createTrack('dunes','赤砂峽谷','Saffron Dunes',dunes),
@@ -279,7 +315,8 @@
     createTrack('giant','巨人玩具屋',"Giant's Playroom",giant),
     createTrack('beach','珊瑚海灘','Coral Beach',beach),
     {...createTrack('weave','霓虹連環彎','Neon Slalom',weave),theme:'metro',level:'進階'},
-    {...createTrack('switchbacks','赤砂髮夾彎','Desert Switchbacks',switchbacks),theme:'dunes',level:'高手'}
+    {...createTrack('switchbacks','赤砂髮夾彎','Desert Switchbacks',switchbacks),theme:'dunes',level:'高手'},
+    forest, subway
   ];
   window.ClassicCourses = {tracks};
 })();

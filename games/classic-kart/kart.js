@@ -367,7 +367,9 @@
   }
   function tireContact(car, side) {
     const sn=Math.sin(car.yaw), cs=Math.cos(car.yaw);
-    return {x:car.x+side*.79*cs-.81*sn,z:car.z+side*.79*sn+.81*cs,dx:cs*.105,dz:sn*.105};
+    const x=side*.79*cs-.81*sn,z=side*.79*sn+.81*cs;
+    const y=(car.altitude||0)+x*(car.slopeX||0)+z*(car.slopeZ||0)+.036;
+    return {x:car.x+x,y,z:car.z+z,dx:cs*.105,dz:sn*.105};
   }
   function paintTracks(marks,car,active) {
     if (!active) { marks.previous[0]=marks.previous[1]=null; return; }
@@ -378,8 +380,8 @@
         if (distance<.13) continue;
         if (distance<7) {
           const offset = marks.cursor*12;
-          marks.positions.set([prev.x-prev.dx,.036,prev.z-prev.dz,prev.x+prev.dx,.036,prev.z+prev.dz,
-            now.x-now.dx,.036,now.z-now.dz,now.x+now.dx,.036,now.z+now.dz],offset);
+          marks.positions.set([prev.x-prev.dx,prev.y,prev.z-prev.dz,prev.x+prev.dx,prev.y,prev.z+prev.dz,
+            now.x-now.dx,now.y,now.z-now.dz,now.x+now.dx,now.y,now.z+now.dz],offset);
           marks.cursor=(marks.cursor+1)%marks.slots;
           marks.mesh.geometry.attributes.position.needsUpdate=true;
         }
@@ -416,7 +418,7 @@
       for (const side of [-1,1]) {
         const p=smoke.particles[smoke.cursor], at=tireContact(car,side);
         smoke.cursor=(smoke.cursor+1)%smoke.particles.length;
-        Object.assign(p,{age:0,life:.52+Math.random()*.28,x:at.x,z:at.z,
+        Object.assign(p,{age:0,life:.52+Math.random()*.28,x:at.x,y:at.y,z:at.z,
           vx:car.vx*.15 + (Math.random()-.5)*1.3,vz:car.vz*.15+(Math.random()-.5)*1.3});
       }
     }
@@ -425,7 +427,7 @@
       if (p.age>=p.life) {smoke.opacity[i]=0; return;}
       p.age+=dt; p.x+=p.vx*dt; p.z+=p.vz*dt;
       const t=Math.min(1,p.age/p.life), n=i*4;
-      smoke.attrs[n]=p.x; smoke.attrs[n+1]=.18+t*.68; smoke.attrs[n+2]=p.z; smoke.attrs[n+3]=.32+t*.85;
+      smoke.attrs[n]=p.x; smoke.attrs[n+1]=p.y+.144+t*.68; smoke.attrs[n+2]=p.z; smoke.attrs[n+3]=.32+t*.85;
       smoke.opacity[i]=(1-t)*.43;
       visible=true;
     });
@@ -478,7 +480,7 @@
     // Render interpolation supplies an independent pose; physics owns the velocity.
     dt=Math.max(0,Math.min(.1,dt));
     model.time+=dt;
-    model.root.position.set(car.x,0,car.z); model.root.rotation.y=-car.yaw;
+    model.root.position.set(car.x,car.altitude || 0,car.z); model.root.rotation.y=-car.yaw;
     if (model.recoveryOpacity!==recoveryOpacity) {
       model.recoveryOpacity=recoveryOpacity;
       for (const {mesh,solid,translucent} of model.recoverySurfaces) {
@@ -628,7 +630,7 @@
   }
 
   function updateRival(model,car,dt) {
-    model.root.position.set(car.x,0,car.z); model.root.rotation.y=-car.yaw;
+    model.root.position.set(car.x,car.altitude || 0,car.z); model.root.rotation.y=-car.yaw;
     const forward=car.vx*Math.sin(car.yaw)-car.vz*Math.cos(car.yaw);
     model.spin=(model.spin-forward*dt/.345)%TAU; model.time+=dt;
     moveRivalWheels(model,car.wheelAngle);

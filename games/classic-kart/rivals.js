@@ -203,6 +203,7 @@
         navigate(rival, rivals, track, player, playerProgress, elapsed, pace);
         rival.thinkIn += steerPeriod;
       }
+      drive.slopeForce(track, before, car);
       drive.step(car, rival.input, dt, pace);
       let p = track.project(car.x, car.z, before.s);
       p = drive.constrainToTrack(car, track, p, dt);
