@@ -491,8 +491,9 @@
       if(image){
         map=wraps.get(image);
         if(!map){
-          map=new T.Texture(image);
-          map.colorSpace=T.SRGBColorSpace;
+          // The menu thumbnail has CSS dimensions. Upload a fixed-size canvas
+          // so WebGL allocates the full mip chain even when the menu is hidden.
+          map=canvasTexture(512,512,c=>c.drawImage(image,0,0,512,512));
           map.wrapS=map.wrapT=T.MirroredRepeatWrapping;
           map.anisotropy=4;
           map.needsUpdate=true;

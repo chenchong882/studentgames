@@ -101,7 +101,8 @@
   const textQuestionHint = '開進正確的英文門，答對得氮氣';
   const pictureQuestionHint = '聽單字，開進對應的圖片門';
   let questionMode = 'text';
-  let pixelLimit = Math.min(window.devicePixelRatio || 1, 1.5), slowFrames = 0;
+  const maxRatio = Math.min(window.devicePixelRatio || 1, 2);
+  let pixelLimit = Math.min(maxRatio, 1.5), slowFrames = 0, smoothTime = 0;
   const keys = new Set(), pointers = new Map(), inputs = { autoMini: true }, requested = {}, inputEvents = [];
   const steeringPad = document.querySelector('.touch-steering');
   const steeringButtons = { left: steeringPad.querySelector('[data-drive="left"]'), right: steeringPad.querySelector('[data-drive="right"]') };
@@ -1522,9 +1523,11 @@
       return;
     if (moving && raw > 0) {
       slowFrames = raw > .048 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
-      if (slowFrames > 24 && pixelLimit > .72) {
-        pixelLimit = Math.max(.72, pixelLimit * .80);
-        slowFrames = 0;
+      // Restore detail after a demanding section, with headroom for slower devices.
+      smoothTime = raw < .023 ? smoothTime + raw : Math.max(0, smoothTime - .25);
+      if ((slowFrames > 24 && pixelLimit > .72) || (smoothTime > 5 && pixelLimit < maxRatio)) {
+        pixelLimit = slowFrames > 24 ? Math.max(.72, pixelLimit * .80) : Math.min(maxRatio, pixelLimit + .25);
+        slowFrames = smoothTime = 0;
         resize();
       }
     }
