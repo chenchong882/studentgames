@@ -424,8 +424,17 @@
       view.updateProjectionMatrix();
     }
   }
+  function crossPad(track,car,before,after,ds) {
+    if (!track.pads || ds<=0 || ds>5 || car.wallContact || car.penalty>0) return;
+    for (const pad of track.pads) {
+      const gap=pad.s-before.s;
+      if (gap<=0 || gap>ds) continue;
+      const lane=before.lateral+(after.lateral-before.lateral)*gap/ds;
+      if (Math.abs(lane-pad.lane)<=pad.half) car.miniTimer=Math.max(car.miniTimer,.85);
+    }
+  }
   function slopeForce(track,p,car) {
     car.gravity=track.grade ? 9.81*track.grade(p)*(p.tx*Math.sin(car.yaw)-p.tz*Math.cos(car.yaw))*Math.min(1,car.speed/3) : 0;
   }
-  window.ClassicDrive = {slopeForce,config, sliders, speedLimitFor, step, create, reset, recoveryPose, constrainToRoad, constrainToTrack, resolveWallContact, camera, awardQuizNitro, useNitro, miniCharge, useMini, launch, penalize};
+  window.ClassicDrive = {crossPad,slopeForce,config, sliders, speedLimitFor, step, create, reset, recoveryPose, constrainToRoad, constrainToTrack, resolveWallContact, camera, awardQuizNitro, useNitro, miniCharge, useMini, launch, penalize};
 })();

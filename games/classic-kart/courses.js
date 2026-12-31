@@ -275,7 +275,12 @@
   // Elevation keys sit at the timing line and quiz gates. Flat approaches
   // give drivers a clear sight line and keep the full gate markings level.
   function mountain(id,name,english,vertices,stations,heights) {
-    const road=createTrack(id,name,english,roundedCircuit(vertices,stations,{}));
+    // Reserve long exits without quizzes. Alternate sides to reward line choice.
+    const legs=id==='forest' ? [2,4,7,9,12,14,18] : [7,9,13,16,18,22];
+    const markers={};
+    legs.forEach(leg=>{markers[leg]={leg,at:.32};});
+    const road=createTrack(id,name,english,roundedCircuit(vertices,stations,markers));
+    const pads=legs.map((leg,i)=>({s:road.landmarks[leg],lane:i%2 ? 8 : -8,half:3.25}));
     const keys=[0,...road.gates,road.length];
     function height(s) {
       s=(s%road.length+road.length)%road.length;
@@ -290,7 +295,7 @@
       const span=Math.hypot(b.x-a.x-(b.tz-a.tz)*p.lateral,b.z-a.z+(b.tx-a.tx)*p.lateral);
       return (height(p.s+1)-height(p.s-1))/Math.max(1,span);
     }
-    return {...road,level:'極限',height,grade};
+    return {...road,level:'極限',height,grade,pads};
   }
   const forest=mountain('forest','雲杉山脊','Spruce Summit',[
     [0,0,0],[0,-315,32],[62,-315,29],[62,-145,28],[120,-145,28],

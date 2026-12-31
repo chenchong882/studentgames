@@ -4,6 +4,45 @@
   function decorate(track,d) {
     const {T,city,plain,unlit,put,box,boxGeo,cone,ball,plate,panelTexture,along,range,rand,ribbon}=d;
     const {length,height}=track, underground=track.id==='subway';
+    // Both the roadside mascot and the floor arrows mark the same racing line.
+    const poster=new T.TextureLoader().load('./classic-kart/'+track.id+'-boost.jpg');
+    poster.colorSpace=T.SRGBColorSpace;
+    const sign=new T.MeshBasicMaterial({map:poster});
+    const arrows=panelTexture(256,512,c=>{
+      c.fillStyle='#122339';c.fillRect(0,0,256,512);
+      c.strokeStyle=underground?'#48fbff':'#79ff85';c.lineWidth=16;
+      c.strokeRect(6,6,244,500);
+      for(let i=0;i<3;i++){
+        c.fillStyle=i===1?'#fffadd':'#ffcb15';
+        const y=32+i*145;
+        c.beginPath();c.moveTo(30,y+68);c.lineTo(128,y);c.lineTo(226,y+68);
+        c.lineTo(226,y+132);c.lineTo(128,y+64);c.lineTo(30,y+132);c.fill();
+      }
+    });
+    for(const {s,lane,half} of track.pads){
+      const side=Math.sign(lane),p=along(s-12,side*16.8),yaw=Math.atan2(-p.tx,-p.tz);
+      const y=height(s-12);
+      box(p.x,y+3.7,p.z,.45,7.4,.45,'#213246',yaw);
+      box(p.x,y+5.2,p.z,6.1,6.1,.35,'#ffcf30',yaw);
+      put(plate,sign,'#fff',p.x-p.tx*.19,y+5.2,p.z-p.tz*.19,5.7,5.7,1,yaw);
+      // Use road samples so the strip follows the gradient even at a crest.
+      const pos=[],uv=[],index=[];
+      for(let i=0;i<=12;i++){
+        const at=s+i-6;
+        for(const side of [-1,1]){
+          const a=along(at,lane+side*half);
+          pos.push(a.x,height(at)+.045,a.z);
+          uv.push((side+1)/2,i/12);
+        }
+        const k=i*2;
+        if(i<12)index.push(k,k+1,k+2,k+1,k+3,k+2);
+      }
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      g.setIndex(index);
+      city.add(new T.Mesh(g,arrows));
+    }
     function wall(side,offset,bottom,top,material,repeat) {
       const positions=[],uv=[],indices=[],n=Math.ceil(length/1.8);
       for(let i=0;i<=n;i++){

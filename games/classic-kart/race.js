@@ -783,6 +783,7 @@
       ds -= track.length;
     if (ds < -track.length / 2)
       ds += track.length;
+    if (!watching) drive.crossPad(track,car,previous,projection,ds);
     progress += ds;
     elapsed += dt;
     ClassicRivals.step(rivals, track, car, progress, dt, elapsed);

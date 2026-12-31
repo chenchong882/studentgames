@@ -208,6 +208,7 @@
       let p = track.project(car.x, car.z, before.s);
       p = drive.constrainToTrack(car, track, p, dt);
       const distance = alongDifference(before.s, p.s, track.length);
+      if (rival.finishedAt === null) drive.crossPad(track,car,before,p,distance);
       rival.progress += distance;
       rival.projection = p;
       if (rival.finishedAt === null && rival.progress >= rival.finishDistance && distance > 0) {
