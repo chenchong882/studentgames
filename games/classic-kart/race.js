@@ -420,6 +420,39 @@
     dirty = true;
   }
 
+  const wraps=el('wraps'), wrapKey='classic-kart-wrap';
+  let selectedWrap='original';
+  try { selectedWrap=localStorage.getItem(wrapKey) || 'original'; } catch {}
+  function chooseWrap(button) {
+    selectedWrap=button.value;
+    for(const item of wraps.children) item.setAttribute('aria-pressed',String(item===button));
+    model.setWrap(button.querySelector('img'));
+    dirty=true;
+  }
+  for(const [id,label] of [['original','經典'],['blaze','烈焰'],['frost','冰晶'],['sakura','櫻花'],['nova','星雲']]){
+    const button=document.createElement('button');
+    button.type='button';
+    button.value=id;
+    button.setAttribute('aria-pressed',String(id==='original'));
+    const swatch=document.createElement(id==='original' ? 'i' : 'img');
+    if(id!=='original'){
+      button.disabled=true;
+      swatch.alt='';
+      swatch.onload=()=>{
+        button.disabled=false;
+        if(selectedWrap===id) chooseWrap(button);
+      };
+      swatch.onerror=()=>button.hidden=true;
+      swatch.src='./classic-kart/wrap-'+id+'.jpg';
+    }
+    button.append(swatch,label);
+    button.onclick=()=>{
+      chooseWrap(button);
+      try { localStorage.setItem(wrapKey,id); } catch {}
+    };
+    wraps.append(button);
+  }
+
   function introCamera() {
     const w = stage.clientWidth, h = stage.clientHeight, portrait = w / h < .95;
     const origin = track.sample(0);

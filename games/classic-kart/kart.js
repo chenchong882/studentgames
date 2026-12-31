@@ -150,11 +150,11 @@
   }
 
   function makeChassis(rig) {
-    const p = palette, b = new Assembly();
+    const p = palette, b = new Assembly(), panels = new Assembly();
     b.part(hull([[-1.39,.46,.20,.30],[-1.18,.76,.16,.31],[.75,.78,.17,.35],[1.18,.52,.23,.35]]), p.ink, 0,0,0);
-    b.part(hull([[-1.50,.57,.24,.40],[-1.40,.76,.23,.43],[-1.24,.75,.27,.48],[-1.06,.48,.31,.49]]), p.coral,0,0,0);
+    panels.part(hull([[-1.50,.57,.24,.40],[-1.40,.76,.23,.43],[-1.24,.75,.27,.48],[-1.06,.48,.31,.49]]), p.coral,0,0,0);
     b.part(hull([[-1.48,.55,.21,.245],[-1.4,.79,.2,.27],[-1.23,.75,.23,.29]]), p.steel,0,0,0);
-    b.part(hull([[-1.33,.36,.31,.40],[-1.05,.46,.31,.55],[-.62,.42,.31,.70],[-.39,.33,.33,.66]]),p.cherry,0,0,0);
+    panels.part(hull([[-1.33,.36,.31,.40],[-1.05,.46,.31,.55],[-.62,.42,.31,.70],[-.39,.33,.33,.66]]),p.cherry,0,0,0);
     b.part(hull([[-1.32,.09,.40,.415],[-1.05,.10,.549,.56],[-.62,.11,.695,.71],[-.42,.09,.66,.673]]),p.ivory,0,0,0);
     b.part(hull([[-.66,.34,.38,.52],[-.41,.49,.34,.56],[.46,.51,.33,.55],[.73,.43,.39,.55]]),p.ink,0,0,0);
     b.ellipsoid(0x5c4746,0,.52,.12,.42,.13,.47);
@@ -165,9 +165,9 @@
     for (let n=0;n<3;n++) {
       b.part(block(),p.steel,0,.615+n*.060,.646,[.28-n*.038,.016,.011]);
     }
-    b.part(hull([[.58,.48,.32,.54],[.85,.66,.28,.64],[1.15,.67,.30,.61],[1.23,.50,.34,.57]]),p.cherry,0,0,0);
+    panels.part(hull([[.58,.48,.32,.54],[.85,.66,.28,.64],[1.15,.67,.30,.61],[1.23,.50,.34,.57]]),p.cherry,0,0,0);
     for (const side of [-1,1]) {
-      b.part(hull([[-1.437,.13,.30,.36],[-1.37,.146,.33,.44],[-1.31,.14,.35,.444]]),p.cherry,side*.49,0,0);
+      panels.part(hull([[-1.437,.13,.30,.36],[-1.37,.146,.33,.44],[-1.31,.14,.35,.444]]),p.cherry,side*.49,0,0);
       b.part(hull([[-1.443,.111,.315,.345],[-1.375,.117,.349,.431],[-1.33,.10,.355,.438]]),p.white,side*.49,0,0);
       b.part(hull([[-.18,.04,.317,.366],[-.045,.058,.317,.454],[.33,.061,.341,.515],[.39,.046,.361,.51]]),p.ink,side*.822,0,0);
       for (let vent=0;vent<3;vent++) {
@@ -177,7 +177,7 @@
       b.bar(p.ink,[side*.32,.27,-.55],[side*.84,.34,-.86],.047);
       b.bar(p.ink,[0,.32,.81],[side*.88,.34,.81],.083);
       b.bar(p.silver,[side*.51,.39,-.50],[side*.65,.35,.57],.061);
-      b.part(hull([[-.63,.075,.37,.51],[-.46,.16,.28,.57],[.08,.19,.30,.62],[.52,.15,.34,.69],[.62,.10,.40,.63]]),p.coral,side*.65,0,0);
+      panels.part(hull([[-.63,.075,.37,.51],[-.46,.16,.28,.57],[.08,.19,.30,.62],[.52,.15,.34,.69],[.62,.10,.40,.63]]),p.coral,side*.65,0,0);
       b.part(hull([[-.44,.032,.56,.58],[.08,.048,.605,.63],[.51,.036,.68,.70]]),p.ivory,side*.69,0,0);
       b.part(hull([[.81,.14,.24,.36],[1.26,.19,.23,.42],[1.38,.14,.27,.39]]),p.ink,side*.70,0,0);
       b.bar(p.steel,[side*.38,.54,.83],[side*.51,.82,1.13],.048);
@@ -193,7 +193,7 @@
       for (let i=0;i<3;i++) {
         b.part(block(),p.ink,side*(.41+i*.075),.621,1.025,[.043,.016,.142],[-.07,0,0]);
       }
-      b.part(hull([[.93,.04,.76,.86],[1.12,.042,.77,.93],[1.27,.035,.77,.94]]),p.cherry,side*.82,0,0);
+      panels.part(hull([[.93,.04,.76,.86],[1.12,.042,.77,.93],[1.27,.035,.77,.94]]),p.cherry,side*.82,0,0);
       b.bar(0x83464a,[side*.18,.83,.606],[side*.11,1.02,.518],.029);
       b.part(block(),p.amber,side*.153,.903,.595,[.071,.046,.022],[-.48,0,side*.28]);
       b.bar(p.cherry,[side*.08,.81,-.04],[side*.34,.65,-.09],.145);
@@ -201,7 +201,7 @@
       b.ellipsoid(p.ivory,side*.29,.76,-.39,.103,.09,.108);
       b.ellipsoid(0x304653,side*.17,.54,-.32,.144,.13,.30,[.11,0,0]);
     }
-    b.part(hull([[.94,.66,.782,.806],[1.04,.81,.80,.85],[1.23,.80,.79,.86],[1.28,.65,.77,.84]]),p.coral,0,0,0);
+    panels.part(hull([[.94,.66,.782,.806],[1.04,.81,.80,.85],[1.23,.80,.79,.86],[1.28,.65,.77,.84]]),p.coral,0,0,0);
     b.part(hull([[1.15,.73,.849,.86],[1.20,.72,.854,.865]]),p.ivory,0,0,0);
     b.bar(p.ink,[0,.41,-.64],[0,.74,-.39],.05);
     b.part(new T.TorusGeometry(.26,.034,8,24),0x24303a,0,.78,-.39,[1,.78,1],[-.42,0,0]);
@@ -210,8 +210,17 @@
     b.ellipsoid(p.ivory,0,1.045,.04,.22,.11,.19);
     b.part(block(),p.ink,0,.505,1.244,[.61,.228,.062]);
     b.finish(rig);
+    // Project the wrap over the nose, side pods and wing, keeping trim and lamps intact.
+    const shell=panels.finish(rig), pos=shell.geometry.attributes.position, uv=[];
+    shell.material=paint.clone();
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+      uv.push(.5+x*.48+y*.19, .5-z*.48+y*.32);
+    }
+    shell.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     const plate = new T.Mesh(new T.PlaneGeometry(.57,.20),new T.MeshLambertMaterial({map:numberPlate()}));
     plate.position.set(0,.505,1.278); rig.add(plate);
+    return shell;
   }
 
   function makeDriver(rig) {
@@ -219,6 +228,7 @@
     head.position.set(0,1.50,.055); rig.add(head);
     const shell = new T.Mesh(new T.SphereGeometry(1,40,26),
       new T.MeshPhongMaterial({map:helmetLivery(),shininess:31,specular:0x545050}));
+    shell.name="helmet-shell";
     shell.scale.set(.55,.53,.50); head.add(shell);
     const h = new Assembly(), p = palette;
     h.ellipsoid(p.ink,0,-.043,-.346,.478,.304,.210);
@@ -456,7 +466,7 @@
   function create(scene) {
     const root=new T.Group(), body=new T.Group();
     root.name='Gull 07'; root.add(body); scene.add(root);
-    makeChassis(body);
+    const panels=makeChassis(body);
     const head=makeDriver(body), wheels=addWheels(root);
     // Keep the original materials on the rivals and leave the player's effects outside the flash.
     const recoverySurfaces=[], translucentMaterials=new Map();
@@ -473,7 +483,32 @@
     });
     const jet=makeJet(body), wheelCue=makeWheelCue(root);
     makeShadow(root);
-    return {root,body,head,wheels,jet,wheelCue,recoverySurfaces,recoveryOpacity:1,
+    const helmet=head.getObjectByName('helmet-shell');
+    const originalHelmet=helmet.material.map;
+    const wraps=new WeakMap();
+    function setWrap(image) {
+      let map=null;
+      if(image){
+        map=wraps.get(image);
+        if(!map){
+          map=new T.Texture(image);
+          map.colorSpace=T.SRGBColorSpace;
+          map.wrapS=map.wrapT=T.MirroredRepeatWrapping;
+          map.anisotropy=4;
+          map.needsUpdate=true;
+          wraps.set(image,map);
+        }
+      }
+      for(const {mesh,solid,translucent} of recoverySurfaces){
+        if(mesh!==panels && mesh!==helmet) continue;
+        for(const material of [solid,translucent]){
+          material.map=mesh===helmet ? map || originalHelmet : map;
+          if(mesh===panels) material.vertexColors=!map;
+          material.needsUpdate=true;
+        }
+      }
+    }
+    return {root,body,head,wheels,jet,wheelCue,setWrap,recoverySurfaces,recoveryOpacity:1,
       penalty:makePenalty(root),marks:makeMarks(scene),smoke:makeSmoke(scene),time:0,spin:0,lean:0};
   }
   function update(model,car,dt,recoveryOpacity=1) {

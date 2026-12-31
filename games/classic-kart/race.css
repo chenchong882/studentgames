@@ -195,7 +195,7 @@ body:not([data-phase="grid"]) .grid-scrim {
   position: absolute;
   left: clamp(25px,5.4vw,94px);
   top: 50%;
-  transform: translateY(-47%);
+  transform: translateY(-50%);
   width: min(470px,46%);
 }
 
@@ -370,6 +370,34 @@ h1 em {
 #voice-picker label { display: grid; gap: 4px; font-size: 14px; }
 #voice-picker select { min-height: 44px; padding: 6px 8px; border-radius: 8px; background: #172237; color: #fff; font: inherit; }
 #voice-picker :focus-visible { outline: 2px solid #ffe18a; outline-offset: 3px; }
+#wraps {
+  display:flex;
+  gap:5px;
+  width:min(100%,305px);
+  margin:0 0 13px;
+}
+#wraps button {
+  flex:1;
+  min-width:0;
+  padding:3px;
+  border:2px solid #8198a9;
+  border-radius:8px;
+  background:#132e41;
+  font-size:12px;
+  font-weight:800;
+}
+#wraps button[aria-pressed="true"] { border-color:#ffcf55; color:#ffda71; }
+#wraps button:disabled { opacity:.5; }
+#wraps img,#wraps i {
+  display:block;
+  width:100%;
+  height:clamp(19px,3vh,30px);
+  border-radius:4px;
+  margin-bottom:2px;
+  object-fit:cover;
+  background:linear-gradient(125deg,#de352d 42%,#ffe7a7 42% 57%,#ff5740 57%);
+}
+#grid-card { max-height:98%; overflow-y:auto; }
 .course-choice {
   display: flex;
   align-items: center;
