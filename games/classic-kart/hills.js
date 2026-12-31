@@ -1,6 +1,22 @@
-// Geometry follows the same distance samples as the road. All wall art is drawn locally.
+// Geometry follows the same distance samples as the road. Canvas fallbacks stay visible while the themed textures load.
 (() => {
   'use strict';
+  function surface(track,kind,texture,paint) {
+    const image=new Image();
+    image.onload=()=>{
+      if(paint) paint(image);
+      else { texture.dispose(); texture.image=image; }
+      texture.wrapS=window.THREE.MirroredRepeatWrapping;
+      if(kind==='floor'){
+        texture.wrapT=texture.wrapS;
+        texture.repeat.y=16*Math.round(track.length/16)/track.length;
+      }
+      texture.needsUpdate=true;
+    };
+    texture.addEventListener('dispose',()=>{image.onload=null;});
+    image.src='./classic-kart/'+track.id+'-'+kind+'.jpg';
+  }
+
   function decorate(track,d) {
     const {T,city,plain,unlit,put,box,boxGeo,cone,ball,plate,panelTexture,along,range,rand,ribbon}=d;
     const {length,height}=track, underground=track.id==='subway';
@@ -48,7 +64,7 @@
       for(let i=0;i<=n;i++){
         const s=length*i/n,p=along(s,side*offset),h=height(s);
         positions.push(p.x,h+bottom,p.z,p.x,h+top,p.z);
-        const u=i/n*Math.round(length/repeat);
+        const u=i/n*2*Math.round(length/(2*repeat));
         uv.push(u,0,u,1);
         const k=i*2;
         if(i<n)indices.push(k,k+1,k+2,k+1,k+3,k+2);
@@ -81,10 +97,11 @@
           c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
         }
       });
+      surface(track,'wall',stone.map);
       const cliff=new T.MeshLambertMaterial({color:0x465d52,side:T.DoubleSide});
       for(const side of [-1,1]){
         wall(side,21,-80,.13,cliff,10);
-        wall(side,20.7,0,3.6,stone,14);
+        wall(side,20.7,0,3.6,stone,5.4);
         for(let s=2;s<length;s+=range(5,10)){
           const p=along(s,side*range(24,31)),h=height(s),size=range(10,26);
           const green=rand()<.5?'#185b4b':'#317758';
@@ -108,6 +125,7 @@
         c.fillStyle='#ffffff35';c.fillRect(i*32,j*16,31,2);
       }
     });
+    surface(track,'wall',tile.map);
     const roof=new T.MeshBasicMaterial({color:0x17243a,side:T.DoubleSide});
     ribbon(-21,21,16,roof);
     const strip=new T.MeshBasicMaterial({color:0x92fbff,side:T.DoubleSide});
@@ -161,5 +179,5 @@
       });
     }
   }
-  window.ClassicHills={decorate};
+  window.ClassicHills={decorate,surface};
 })();

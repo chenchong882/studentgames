@@ -95,8 +95,8 @@
       roadCtx.drawImage(pavement,0,0,768,768);
       asphalt.needsUpdate=true;
     }
-    if(pavement.naturalWidth && pavement.complete) applyPavement();
-    else if(!pavement.complete){
+    if(!track.height && pavement.naturalWidth && pavement.complete) applyPavement();
+    else if(!track.height && !pavement.complete){
       pavement.addEventListener('load',applyPavement,{once:true});
       asphalt.addEventListener('dispose',()=>pavement.removeEventListener('load',applyPavement));
     }
@@ -130,6 +130,20 @@
     }
     const paving=texture(pavers); paving.wrapS=paving.wrapT=T.RepeatWrapping;
     const pavingMaterial=flatMaterial(theme.pavers,paving);
+    if(track.height){
+      window.ClassicHills.surface(track,'floor',asphalt,image=>{
+        // Keep the brighter artwork on the shoulders and reduce glare under lane markings.
+        roadCtx.setTransform(1,0,0,1,0,0);
+        roadCtx.globalAlpha=track.id==='subway' ? .55 : .74;
+        roadCtx.drawImage(image,0,0,768,768);
+        paving.dispose();
+        paving.image=image;
+        paving.wrapS=paving.wrapT=T.MirroredRepeatWrapping;
+        paving.repeat.y=16*Math.round(length/16)/length;
+        pavingMaterial.color.set(track.id==='subway' ? 0xe3faff : 0xbedd96);
+        paving.needsUpdate=true;
+      });
+    }
     const outerTrim=flatMaterial(0xb8a38d);
     const pier=track.id==='beach'?{start:track.landmarks.lagoon-44,end:track.landmarks.lagoon+44}:null;
     const footways=pier?[[0,pier.start],[pier.end,length]]:[[0,length]];
