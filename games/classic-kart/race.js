@@ -422,36 +422,78 @@
   }
 
   const wraps=el('wraps'), wrapKey='classic-kart-wrap';
-  let selectedWrap='original';
-  try { selectedWrap=localStorage.getItem(wrapKey) || 'original'; } catch {}
-  function chooseWrap(button) {
-    selectedWrap=button.value;
-    for(const item of wraps.children) item.setAttribute('aria-pressed',String(item===button));
-    model.setWrap(button.querySelector('img'));
+  const liveries=new Map([['original','經典'],['blaze','烈焰'],['frost','冰晶'],['sakura','櫻花'],['nova','星雲']]);
+  const owned=new Set(['original']), wrapHint=el('wrap-hint');
+  const unlockKey=id=>wrapKey+'-owned-'+id;
+  let selectedWrap='original', prize=null, saved=true;
+  function readUnlocks(){
+    try {
+      for(const id of liveries.keys()) if(localStorage.getItem(unlockKey(id))==='1') owned.add(id);
+    } catch { saved=false; }
+  }
+  readUnlocks();
+  try {
+    const last=localStorage.getItem(wrapKey);
+    if(owned.has(last)) selectedWrap=last;
+  } catch { saved=false; }
+
+  function refreshWraps(){
+    for(const item of wraps.children){
+      const locked=!owned.has(item.value);
+      item.classList.toggle('locked',locked);
+      item.setAttribute('aria-pressed',String(item.value===selectedWrap));
+      item.setAttribute('aria-label',liveries.get(item.value)+(locked?'，僅供預覽':'，可裝備'));
+    }
+    wrapHint.textContent=owned.size===liveries.size ? '塗裝已全數集齊！' :
+      '進階以上賽道拿第 1 名，隨機解鎖一款（'+(owned.size-1)+'/4）';
+    if(!saved) wrapHint.textContent+='・目前只能暫存於本頁';
+  }
+  function equipWrap(){
+    const button=Array.from(wraps.children).find(item=>item.value===selectedWrap);
+    model.setWrap(button.disabled ? null : button.querySelector('img'));
+    refreshWraps();
     dirty=true;
   }
-  for(const [id,label] of [['original','經典'],['blaze','烈焰'],['frost','冰晶'],['sakura','櫻花'],['nova','星雲']]){
+  for(const [id,label] of liveries){
     const button=document.createElement('button');
     button.type='button';
     button.value=id;
-    button.setAttribute('aria-pressed',String(id==='original'));
     const swatch=document.createElement(id==='original' ? 'i' : 'img');
     if(id!=='original'){
       button.disabled=true;
       swatch.alt='';
       swatch.onload=()=>{
         button.disabled=false;
-        if(selectedWrap===id) chooseWrap(button);
+        if(selectedWrap===id) equipWrap();
       };
       swatch.onerror=()=>button.hidden=true;
       swatch.src='./classic-kart/wrap-'+id+'.jpg';
     }
     button.append(swatch,label);
     button.onclick=()=>{
-      chooseWrap(button);
-      try { localStorage.setItem(wrapKey,id); } catch {}
+      readUnlocks();
+      if(!owned.has(id)){
+        model.setWrap(swatch);
+        wrapHint.textContent='預覽「'+label+'」・出賽使用「'+liveries.get(selectedWrap)+'」';
+        dirty=true;
+        return;
+      }
+      selectedWrap=id;
+      try { localStorage.setItem(wrapKey,id); } catch { saved=false; }
+      equipWrap();
     };
     wraps.append(button);
+  }
+  refreshWraps();
+
+  function drawWrap(){
+    readUnlocks();
+    const pool=Array.from(liveries.keys()).filter(id=>!owned.has(id));
+    if(!pool.length) return '4 款塗裝已全數集齊！';
+    const id=pool[Math.floor(Math.random()*pool.length)];
+    owned.add(id);
+    try { localStorage.setItem(unlockKey(id),'1'); } catch { saved=false; }
+    return '抽中「'+liveries.get(id)+'」塗裝！'+(saved?'回到起跑頁即可裝備':'僅本頁有效，瀏覽器無法儲存');
   }
 
   function introCamera() {
@@ -574,6 +616,7 @@
     clearInputs();
     phaseTo('grid');
     resetRace(track.sample(0));
+    equipWrap();
     rivals = [];
     track.gates.forEach((_, i) => gates.set(i, null));
     if (hasNextPayload)
@@ -656,6 +699,8 @@
     if (!GameData.ready() || words.length < 3)
       return;
     questionMode = pictureMode.checked && !pictureMode.disabled ? pictureMode.value : 'text';
+    prize=null;
+    equipWrap();
     const nextCourse = replayCourse || drawCourse();
     raceMusic = drawRaceMusic(nextCourse.id === 'subway' ? 'metro' : nextCourse.theme || nextCourse.id);
     unlock();
@@ -1031,6 +1076,12 @@
       stats.append(col);
     }
     c.append(stats);
+    if(prize){
+      const reward=document.createElement('p');
+      reward.className='result-perfect';
+      reward.textContent=prize;
+      c.append(reward);
+    }
     if (correct === deck.length) {
       const perfect = document.createElement('p');
       perfect.className = 'result-perfect';
@@ -1068,6 +1119,8 @@
     el('feedback').hidden = true;
     el('countdown').hidden = true;
     const place = playerFinishedAt === null ? null : standings().findIndex(driver => driver.id === 'player') + 1;
+    if(place===1 && ['進階','高手','極限'].includes(track.level) && prize===null)
+      prize=drawWrap();
     const resultTitle = place === null ? '未完賽' : '第 ' + place + ' 名衝線！';
     const backToResult = () => showRaceResult(resultTitle);
     const podiumTitles = ['冠軍！第 1 名', '亞軍！第 2 名', '季軍！第 3 名'];

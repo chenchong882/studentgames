@@ -387,6 +387,25 @@ h1 em {
   font-weight:800;
 }
 #wraps button[aria-pressed="true"] { border-color:#ffcf55; color:#ffda71; }
+#wraps .locked { position:relative; }
+#wraps .locked::after {
+  content:'🔒';
+  position:absolute;
+  top:2px;
+  right:2px;
+  background:#102c43e6;
+  border-radius:5px;
+  padding:1px 3px;
+}
+#wrap-hint {
+  width:fit-content;
+  margin:-9px 0 12px;
+  padding:3px 6px;
+  background:#102c43e6;
+  border-radius:5px;
+  font-size:12px;
+  font-weight:700;
+}
 #wraps button:disabled { opacity:.5; }
 #wraps img,#wraps i {
   display:block;
