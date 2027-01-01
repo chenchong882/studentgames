@@ -116,7 +116,14 @@
     }
     const flatMaterial=(color,map=null)=>new T.MeshLambertMaterial({color,map,side:T.DoubleSide});
     // Asphalt and footways are separate surfaces so the bright edge lines keep their width in bends.
-    ribbon(-halfWidth,halfWidth,0,flatMaterial(0xffffff,asphalt),2.5);
+    const roadMaterial=flatMaterial(0xffffff,asphalt);
+    if(track.height){
+      // Share longitudinal edges with the lane paint on twisting slopes.
+      const lane=halfWidth/3;
+      ribbon(-halfWidth,-lane,0,roadMaterial);
+      ribbon(-lane,lane,0,roadMaterial);
+      ribbon(lane,halfWidth,0,roadMaterial);
+    } else ribbon(-halfWidth,halfWidth,0,roadMaterial,2.5);
     const edgePaint=flatMaterial(0xffe9aa);
     ribbon(-halfWidth+.4,-halfWidth+.58,.012,edgePaint);
     ribbon(halfWidth-.58,halfWidth-.4,.012,edgePaint);

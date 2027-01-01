@@ -282,11 +282,18 @@
     const road=createTrack(id,name,english,roundedCircuit(vertices,stations,markers));
     const pads=legs.map((leg,i)=>({s:road.landmarks[leg],lane:i%2 ? 8 : -8,half:3.25}));
     const keys=[0,...road.gates,road.length];
+    // Keep 42 m flat after each gate and 68 m flat before the next one.
+    const slopes=keys.slice(1).map((end,i)=>{
+      const start=keys[i]+42, span=end-68-start;
+      if(span<=0) throw new Error(id+' 道路太短，無法銜接坡道 '+(i+1));
+      return {start,span};
+    });
     function height(s) {
       s=(s%road.length+road.length)%road.length;
       let i=0;
       while(s>keys[i+1]) i++;
-      const t=Math.max(0,Math.min(1,(s-keys[i]-42)/(keys[i+1]-110)));
+      const {start,span}=slopes[i];
+      const t=Math.max(0,Math.min(1,(s-start)/span));
       return heights[i]+(heights[i+1]-heights[i])*(.5-.5*Math.cos(Math.PI*t));
     }
     function grade(p) {
