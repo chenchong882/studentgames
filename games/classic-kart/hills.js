@@ -14,11 +14,101 @@
       texture.needsUpdate=true;
     };
     texture.addEventListener('dispose',()=>{image.onload=null;});
-    image.src='./classic-kart/'+track.id+'-'+kind+'.jpg';
+    image.src='./classic-kart/'+track.id+'-'+kind+(kind==='trees'?'.png':'.jpg');
+  }
+
+  function plantForest(track,d) {
+    const {T,city,plain,put,panelTexture,along,range,rand}=d;
+    // Two Blender renders share one atlas. Crossed cutouts keep their depth
+    // from either side of a bend without a per-tree update or transparency sort.
+    const needles=panelTexture(256,256,c=>{
+      for(const x of [64,192]){
+        c.fillStyle='#674835';c.fillRect(x-3,54,6,202);
+        for(let j=0;j<7;j++){
+          const w=45-j*5,y=226-j*27;
+          c.fillStyle=['#1c5241','#2a6e51','#43845d'][Math.floor(j/3)];
+          c.beginPath();c.moveTo(x-w,y);c.lineTo(x,y-60);c.lineTo(x+w,y);c.fill();
+        }
+      }
+    });
+    needles.alphaTest=.32;
+    surface(track,'trees',needles.map);
+    function conifer(index) {
+      const pos=[],uv=[],faces=[];
+      for(let i=0;i<3;i++){
+        const a=i*Math.PI/3,x=.25*Math.cos(a),z=.25*Math.sin(a),k=i*4;
+        pos.push(-x,0,-z,x,0,z,-x,1,-z,x,1,z);
+        const u=index*.5;
+        uv.push(u,0,u+.5,0,u,1,u+.5,1);
+        faces.push(k,k+1,k+2,k+1,k+3,k+2);
+      }
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      g.setIndex(faces);
+      return g;
+    }
+    const trees=[conifer(0),conifer(1)],rock=new T.DodecahedronGeometry(1);
+    const bank=new T.MeshLambertMaterial({vertexColors:true});
+    const {length,height}=track;
+    const inner=20.7,n=Math.ceil(length/1.8);
+    for(const side of [-1,1]){
+      const pos=[],colors=[],faces=[];
+      function verge(s){
+        // Pull the far edge inside the minimum bend radius (29.7 m)
+        // before an inside turn, leaving room for two rows elsewhere.
+        const p=track.sample(s-16),q=track.sample(s+16);
+        const bend=side*(p.tx*q.tz-p.tz*q.tx);
+        const extra=11.4*(1-Math.max(0,Math.min(1,bend/.32)));
+        const a=2*Math.PI*s/length;
+        const rise=4.2+1.35*Math.sin(17*a+side)+.75*Math.sin(41*a-side)+extra*.33;
+        return {outer:28.6+extra,rise};
+      }
+      for(let i=0;i<=n;i++){
+        const {outer,rise}=verge(length*i/n);
+        const s=length*i/n,p=along(s,side*inner),q=along(s,side*outer),h=height(s);
+        pos.push(p.x,h+2.7,p.z,q.x,h+rise,q.z,q.x,-1,q.z);
+        const light=.92+.08*Math.sin(2*Math.PI*i*79/n);
+        colors.push(.09,.17,.052,.19*light,.32*light,.1*light,.035,.085,.066);
+        if(i<n)for(const k of [i*3,i*3+1]){
+          if(side>0)faces.push(k,k+1,k+3,k+1,k+4,k+3);
+          else faces.push(k,k+3,k+1,k+1,k+3,k+4);
+        }
+      }
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+      g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      g.setIndex(faces);g.computeVertexNormals();
+      city.add(new T.Mesh(g,bank));
+
+      // Keep clumps apart on the shorter inside line. Leave occasional
+      // clearings and stagger the canopy instead of planting a solid hedge.
+      for(const rear of [false,true]){
+        let previous=null;
+        for(let s=range(3,7);s<length-3;s+=range(4.5,9)){
+          const {outer,rise}=verge(s);
+          if(rear && outer<37)continue;
+          const a=2*Math.PI*s/length;
+          const density=Math.sin(13*a+side)+.6*Math.sin(37*a-side);
+          const offset=rear?range(32,36):range(23.2,27.7),p=along(s,side*offset);
+          if(previous && Math.hypot(p.x-previous.x,p.z-previous.z)<4.4)continue;
+          previous=p;
+          const y=height(s)+2.7+(rise-2.7)*(offset-inner)/(outer-inner);
+          if(!rear && (density<-.85 || rand()<.21)){
+            const r=range(1.1,2.9);
+            put(rock,plain,rand()<.5?'#69766a':'#616e72',p.x,y-.45,p.z,r,r*.83,r*1.22,range(0,6),range(-.4,.4));
+            if(density<-.85)continue;
+          }
+          const size=(rear?range(17,31):range(12,23))+density*3,width=size*range(.86,1.18);
+          const tint=rear?'#abcfc2':rand()<.5?'#fff9d6':'#c3e6dd';
+          put(trees[rand()<.55?0:1],needles,tint,p.x,y-1,p.z,width,size,width,range(0,6));
+        }
+      }
+    }
   }
 
   function decorate(track,d) {
-    const {T,city,plain,unlit,put,box,boxGeo,cone,ball,plate,panelTexture,along,range,rand,ribbon}=d;
+    const {T,city,plain,unlit,put,box,boxGeo,plate,panelTexture,along,range,rand,ribbon}=d;
     const {length,height}=track, underground=track.id==='subway';
     // Both the roadside mascot and the floor arrows mark the same racing line.
     const poster=new T.TextureLoader().load('./classic-kart/'+track.id+'-boost.jpg');
@@ -102,17 +192,8 @@
       for(const side of [-1,1]){
         wall(side,21,-80,.13,cliff,10);
         wall(side,20.7,0,3.6,stone,5.4);
-        for(let s=2;s<length;s+=range(5,10)){
-          const p=along(s,side*range(24,31)),h=height(s),size=range(10,26);
-          const green=rand()<.5?'#185b4b':'#317758';
-          box(p.x,(h+size*.52)/2-1,p.z,1.1,h+size*.52+2,1.1,'#584434');
-          for(let k=0;k<3;k++){
-            const r=size*(.27-k*.048);
-            put(cone,plain,k===2?'#65a760':green,p.x,h+size*(.39+k*.21),p.z,r,size*.55,r,rand()*3);
-          }
-          if(rand()<.45)put(ball,plain,'#739547',p.x,h+2,p.z,4,4,4);
-        }
       }
+      plantForest(track,d);
       return;
     }
 
